@@ -48,6 +48,23 @@ export const BookSchema = v.looseObject({
   id: v.optional(v.number(), 0),
   title: v.optional(v.nullable(v.string())),
   foreignBookId: v.optional(v.nullable(v.string())),
+  // The work's other IDs and its editions' ASINs: what tells whether a result
+  // is the book that was asked for (checked on 0.9.1000, 2026-12-16).
+  hardcoverBookId: v.optional(v.nullable(v.string())),
+  baseBookId: v.optional(v.nullable(v.string())),
+  asin: v.optional(v.nullable(v.string())),
+  audibleASIN: v.optional(v.nullable(v.string())),
+  editions: v.optional(
+    v.nullable(
+      v.array(
+        v.looseObject({
+          asin: v.optional(v.nullable(v.string())),
+          audibleASIN: v.optional(v.nullable(v.string())),
+          asins: v.optional(v.nullable(v.array(v.nullable(v.string())))),
+        }),
+      ),
+    ),
+  ),
   /** "audiobook" | "ebook". */
   mediaType: v.optional(v.nullable(v.string())),
   monitored: v.optional(v.boolean()),

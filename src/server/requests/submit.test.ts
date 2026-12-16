@@ -299,7 +299,7 @@ describe("eBooks", () => {
     d.chaptarr.state.lookup = [];
     expect(await checkAvailability(d)).toEqual([]);
     // Chaptarr's own file still counts.
-    d.chaptarr.state.lookup = [book(2, "ebook", 1)];
+    d.chaptarr.state.lookup = [{ ...book(2, "ebook", 1), foreignBookId: "hc:312460" }];
     expect(await checkAvailability(d)).toEqual([id]);
   });
 });

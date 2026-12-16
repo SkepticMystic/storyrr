@@ -168,10 +168,20 @@ export async function submitBook(
 ): Promise<ServiceResult<SubmitBookOutcome>> {
   const lookup = await client.lookup(input.providerId, input.media);
   if (!lookup.ok) return lookup;
-  const found = lookup.value.find((book) => book.author?.foreignAuthorId);
+  const found = booksFor(input.providerId, lookup.value).find(
+    (book) => book.author?.foreignAuthorId,
+  );
   const foreignAuthorId = found?.author?.foreignAuthorId;
-  if (!found || !foreignAuthorId)
-    return fail("not_found", `Chaptarr found no book for ${input.providerId}`);
+  if (!found || !foreignAuthorId) {
+    // Never import what Chaptarr found instead: it would download another book.
+    const other = lookup.value.find((book) => book.author?.foreignAuthorId);
+    return other
+      ? fail(
+          "rejected",
+          `Chaptarr resolved ${input.providerId} to another book: "${other.title ?? "?"}" (${other.foreignBookId ?? "no ID"})`,
+        )
+      : fail("not_found", `Chaptarr found no book for ${input.providerId}`);
+  }
 
   const foreignBookId = found.foreignBookId || input.providerId;
   const imported = await client.importBook({
@@ -195,6 +205,38 @@ export async function submitBook(
   return fail("rejected", "Chaptarr accepted the book without returning its id");
 }
 
+/**
+ * The lookup results that are the requested book. `GET /book/lookup` can
+ * answer with more than the work asked for (its local matches go through
+ * provider aliases), so a result naming another Hardcover work is left out.
+ * An ASIN names an edition, and Chaptarr may know the book under another
+ * marketplace's: a result listing the ASIN wins, otherwise all are kept.
+ */
+export function booksFor(providerId: string, books: Book[]): Book[] {
+  const requested = providerId.trim().toLowerCase();
+  const hardcover = requested.startsWith("hc:");
+  const idsOf = (book: Book) =>
+    (hardcover
+      ? [book.foreignBookId, book.hardcoverBookId, book.baseBookId]
+      : [
+          book.asin,
+          book.audibleASIN,
+          ...(book.editions ?? []).flatMap((edition) => [
+            edition.asin,
+            edition.audibleASIN,
+            ...(edition.asins ?? []),
+          ]),
+        ].map((asin) => (asin ? `az:${asin}` : null))
+    )
+      .map((id) => id?.trim().toLowerCase())
+      .filter((id) => id?.startsWith(hardcover ? "hc:" : "az:"));
+
+  const exact = books.filter((book) => idsOf(book).includes(requested));
+  if (exact.length > 0) return exact;
+  // No Hardcover ID at all (a Goodreads-only row found by alias): can't tell, so it stays.
+  return hardcover ? books.filter((book) => idsOf(book).length === 0) : books;
+}
+
 /** Whether Chaptarr holds a file for this book in this media type (by provider ID, which is durable). */
 export async function hasBookFile(
   client: ChaptarrClient,
@@ -202,7 +244,7 @@ export async function hasBookFile(
 ): Promise<ServiceResult<boolean>> {
   const books = await client.lookup(term, media);
   if (!books.ok) return books;
-  return ok(books.value.some((book) => book.id > 0 && hasFile(book)));
+  return ok(booksFor(term, books.value).some((book) => book.id > 0 && hasFile(book)));
 }
 
 const hasFile = (book: Book) => book.hasFiles === true || (book.statistics?.bookFileCount ?? 0) > 0;
@@ -232,7 +274,8 @@ export async function removeBook(
 
   const books = await client.lookup(providerId, media);
   if (!books.ok) return books;
-  for (const book of books.value.filter((b) => b.id > 0 && b.mediaType === media)) {
+  const held = booksFor(providerId, books.value);
+  for (const book of held.filter((b) => b.id > 0 && b.mediaType === media)) {
     const deleted = await client.deleteBook(book.id, { deleteFiles });
     if (!deleted.ok) return deleted;
     outcome.deletedBooks++;

@@ -53,6 +53,62 @@ describe("submitBook", () => {
     });
   });
 
+  // Storyrr/storyrr#18: The Hobbit was requested, its graphic novel was imported.
+  const hobbit = { ...remoteBook(), mediaType: "ebook", title: "The Hobbit" };
+  const graphicNovel = {
+    ...hobbit,
+    title: "The Hobbit: A Graphic Novel",
+    foreignBookId: "hc:1683808",
+    hardcoverBookId: "hc:1683808",
+    author: { foreignAuthorId: "hc:99", authorName: "Chuck Dixon" },
+  };
+  const ebook = { ...input, providerId: "hc:2459845", media: "ebook" as const };
+
+  it("imports the requested work, not another one the lookup lists first", async () => {
+    const chaptarr = fakeChaptarr({
+      lookup: [graphicNovel, { ...hobbit, foreignBookId: "hc:2459845" }],
+    });
+    await submitBook(createChaptarrClient(connection, chaptarr.fetch), ebook);
+    expect(chaptarr.bodyOf("POST", "/api/v1/book/import")).toMatchObject({
+      foreignBookId: "hc:2459845",
+      foreignAuthorId: "hc:10",
+    });
+  });
+
+  it("refuses to import a different work when the requested one isn't in the lookup", async () => {
+    const chaptarr = fakeChaptarr({ lookup: [graphicNovel] });
+    const result = await submitBook(createChaptarrClient(connection, chaptarr.fetch), ebook);
+    expect(result).toMatchObject({
+      ok: false,
+      error: {
+        kind: "rejected",
+        message: expect.stringContaining('"The Hobbit: A Graphic Novel" (hc:1683808)'),
+      },
+    });
+    expect(chaptarr.calls("POST", "/api/v1/book/import")).toHaveLength(0);
+  });
+
+  it("keeps a result without any Hardcover ID (found through an alias)", async () => {
+    const chaptarr = fakeChaptarr({ lookup: [{ ...hobbit, foreignBookId: "gr:1540236" }] });
+    await submitBook(createChaptarrClient(connection, chaptarr.fetch), ebook);
+    expect(chaptarr.bodyOf("POST", "/api/v1/book/import")).toMatchObject({
+      foreignBookId: "gr:1540236",
+    });
+  });
+
+  it("prefers the audiobook whose editions list the requested ASIN", async () => {
+    const other = { ...remoteBook(), foreignBookId: "hc:2", asin: "B000000000" };
+    const wanted = {
+      ...remoteBook(),
+      foreignBookId: "hc:3",
+      asin: "B0OTHERMKT",
+      editions: [{ asin: "B0OTHERMKT", asins: ["b07q44jylf"] }],
+    };
+    const chaptarr = fakeChaptarr({ lookup: [other, wanted] });
+    await submitBook(createChaptarrClient(connection, chaptarr.fetch), input);
+    expect(chaptarr.bodyOf("POST", "/api/v1/book/import")).toMatchObject({ foreignBookId: "hc:3" });
+  });
+
   it("reports an author still waiting for metadata as pending", async () => {
     const chaptarr = fakeChaptarr({
       importResponse: {
@@ -136,6 +192,18 @@ describe("hasBookFile", () => {
     });
   });
 
+  it("ignores a file that belongs to another work", async () => {
+    const chaptarr = fakeChaptarr({
+      lookup: [{ ...book(5, "ebook", 1), foreignBookId: "hc:1683808" }, book(6, "ebook", 0)],
+    });
+    expect(
+      await hasBookFile(createChaptarrClient(connection, chaptarr.fetch), {
+        term: "hc:1",
+        media: "ebook",
+      }),
+    ).toEqual({ ok: true, value: false });
+  });
+
   it("ignores remote results", async () => {
     const chaptarr = fakeChaptarr({ lookup: [{ ...remoteBook(), hasFiles: true }] });
     expect(
@@ -174,6 +242,16 @@ describe("removeBook", () => {
     const [deleted] = chaptarr.calls("DELETE", "/api/v1/book/5");
     expect(deleted?.url.searchParams.get("deleteFiles")).toBe("false");
     expect(chaptarr.calls("DELETE", "/api/v1/book/6")).toHaveLength(0);
+  });
+
+  it("leaves another work's rows alone", async () => {
+    const chaptarr = fakeChaptarr({
+      lookup: [{ ...book(5, "ebook"), foreignBookId: "hc:1683808" }, book(6, "ebook")],
+    });
+    const client = createChaptarrClient(connection, chaptarr.fetch);
+    await removeBook(client, { providerId: "hc:1", media: "ebook", deleteFiles: true });
+    expect(chaptarr.calls("DELETE", "/api/v1/book/5")).toHaveLength(0);
+    expect(chaptarr.calls("DELETE", "/api/v1/book/6")).toHaveLength(1);
   });
 
   it("removes a pending import queued only for this book, not one shared with others", async () => {
