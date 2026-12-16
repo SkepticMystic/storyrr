@@ -136,6 +136,11 @@ const BookSchema = v.looseObject({
 });
 type HardcoverBook = v.InferOutput<typeof BookSchema>;
 const BookDataSchema = v.object({ books_by_pk: v.nullable(BookSchema) });
+const CanonicalDataSchema = v.object({
+  books_by_pk: v.nullable(
+    v.object({ id: v.number(), canonical_id: v.optional(v.nullable(v.number())) }),
+  ),
+});
 
 // UNVERIFIED: series_by_pk / authors_by_pk shapes follow the docs repo's schema
 // pages and examples (hardcover-docs, Series.mdx, Authors.mdx, GettingBooksInSeries.mdx),
@@ -448,6 +453,11 @@ const BOOK_QUERY = `query StoryrrBook($id: Int!) {
   }
 }`;
 
+// A duplicate entry merged into another keeps its ID and points to the one kept (checked on 2026-12-16).
+const CANONICAL_QUERY = `query StoryrrCanonical($id: Int!) {
+  books_by_pk(id: $id) { id canonical_id }
+}`;
+
 export function createHardcoverClient({ token, fetch }: { token: string; fetch: FetchFn }) {
   // The token page shows the value with its "Bearer " prefix; accept it with or without.
   const authorization = /^bearer\s/i.test(token) ? token : `Bearer ${token}`;
@@ -704,6 +714,22 @@ export function createHardcoverClient({ token, fetch }: { token: string; fetch: 
       const book = result.value.books_by_pk;
       if (!book?.title) return fail("not_found", `No Hardcover book ${id}`);
       return ok({ ...toDetails(book), tags: bookTags(book.cached_tags) });
+    },
+
+    /**
+     * The entry Hardcover kept when this one was merged into another, or the ID
+     * itself. Chaptarr's metadata server only knows the entry kept: asked for a
+     * merged one, it answers "not ready" forever or finds nothing.
+     */
+    async canonicalId(id: string): Promise<ServiceResult<string>> {
+      const numericId = Number(id);
+      if (!Number.isInteger(numericId) || numericId <= 0)
+        return fail("not_found", `No Hardcover book ${id}`);
+      const result = await graphql(CANONICAL_QUERY, { id: numericId }, CanonicalDataSchema);
+      if (!result.ok) return result;
+      const book = result.value.books_by_pk;
+      if (!book) return fail("not_found", `No Hardcover book ${id}`);
+      return ok(String(book.canonical_id ?? book.id));
     },
   };
 }

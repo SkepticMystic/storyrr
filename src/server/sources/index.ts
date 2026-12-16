@@ -198,3 +198,20 @@ export function chaptarrProviderId(source: string, externalId: string): string |
   if (source === "hardcover") return `hc:${externalId}`;
   return null;
 }
+
+/** `backendRef` key: the provider ID a request was sent to Chaptarr under. */
+export const SENT_PROVIDER_ID = "chaptarrProviderId";
+
+/**
+ * The provider ID to ask Chaptarr about a request: the one it was sent under
+ * (the entry Hardcover kept, when the stored one was merged since), else the
+ * stored media's.
+ */
+export function requestProviderId(row: {
+  source: string;
+  externalId: string;
+  backendRef?: Record<string, string | number> | null;
+}): string | null {
+  const sent = row.backendRef?.[SENT_PROVIDER_ID];
+  return typeof sent === "string" ? sent : chaptarrProviderId(row.source, row.externalId);
+}

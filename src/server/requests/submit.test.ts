@@ -11,6 +11,7 @@ import {
   audiobookDefaults,
   chaptarrConnection,
   ebookDefaults,
+  hardcoverToken,
 } from "#/server/settings/definitions";
 import { createSettingsStore, type SettingsStore } from "#/server/settings/store";
 
@@ -283,6 +284,34 @@ describe("eBooks", () => {
       qualityProfileId: 3,
       metadataProfileId: 4,
     });
+  });
+
+  it("sends a book Hardcover merged into another under the entry kept, and asks about that one after", async () => {
+    const id = await ebookRequest();
+    await settings.set(hardcoverToken, "token");
+    const chaptarr = fakeChaptarr({
+      lookup: [{ ...book(0, "ebook"), foreignBookId: "hc:999" }],
+    });
+    // Hardcover: 312460 was merged into 999.
+    const fetch: typeof chaptarr.fetch = (input, init) =>
+      String(input instanceof Request ? input.url : input).includes("hardcover.app")
+        ? Promise.resolve(
+            Response.json({ data: { books_by_pk: { id: 312460, canonical_id: 999 } } }),
+          )
+        : chaptarr.fetch(input, init);
+    const d = { db, settings, services: createServices(settings, fetch) };
+
+    expect(await submitRequest(d, id)).toBe("submitted");
+    expect(chaptarr.bodyOf("POST", "/api/v1/book/import")).toMatchObject({
+      foreignBookId: "hc:999",
+    });
+    expect(statusOf(id)?.backendRef).toMatchObject({ chaptarrProviderId: "hc:999" });
+
+    await checkAvailability(d);
+    const terms = chaptarr
+      .calls("GET", "/api/v1/book/lookup")
+      .map((call) => call.url.searchParams.get("term"));
+    expect(terms).toEqual(["hc:999", "hc:999"]);
   });
 
   it("explains missing eBook defaults", async () => {

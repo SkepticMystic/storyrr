@@ -7,7 +7,7 @@ import { chaptarrHoldsBook } from "#/server/library";
 import { media, request } from "#/server/db/schema";
 import type { Services } from "#/server/services/factory";
 import { hasBookFile } from "#/server/services/chaptarr/client";
-import { chaptarrProviderId, mediaSources } from "#/server/sources";
+import { mediaSources, requestProviderId } from "#/server/sources";
 
 import { InvalidTransitionError, RequestNotFoundError, transitionRequest } from "./transitions";
 
@@ -55,7 +55,7 @@ export async function checkAvailability(
     // it is another book with the same title, or the copy the user wants replaced.
     const exact = row.backendRef?.[OWNED_AT_SUBMIT] === 1;
     let present = mediaSources[row.format].owned(db, [row], { exact }).has(row.externalId);
-    const providerId = chaptarrProviderId(row.source, row.externalId);
+    const providerId = requestProviderId(row);
     if (!present && chaptarr && providerId) {
       const file = await hasBookFile(chaptarr, { term: providerId, media: row.format });
       present = file.ok && file.value;
@@ -108,7 +108,7 @@ export async function removeDeleted(
     if (mediaSources[row.format].owned(db, [row]).has(row.externalId)) continue;
     // The index doesn't know it: ask Chaptarr itself before giving the book up
     // (its local book ids change, and it may know the book under another ID).
-    const providerId = chaptarrProviderId(row.source, row.externalId);
+    const providerId = requestProviderId(row);
     if (chaptarr && providerId) {
       const file = await hasBookFile(chaptarr, { term: providerId, media: row.format });
       if (!file.ok || file.value) continue;

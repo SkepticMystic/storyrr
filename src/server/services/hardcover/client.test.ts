@@ -116,6 +116,21 @@ describe("Hardcover client", () => {
     ]);
   });
 
+  it("names the entry Hardcover kept when a book was merged into another", async () => {
+    const merged = fakeFetch(() =>
+      json({ data: { books_by_pk: { id: 382700, canonical_id: 2459845 } } }),
+    );
+    const client = createHardcoverClient({ token: "abc", fetch: merged.fetch });
+    expect(await client.canonicalId("382700")).toEqual({ ok: true, value: "2459845" });
+
+    const kept = fakeFetch(() =>
+      json({ data: { books_by_pk: { id: 2459845, canonical_id: null } } }),
+    );
+    expect(
+      await createHardcoverClient({ token: "abc", fetch: kept.fetch }).canonicalId("2459845"),
+    ).toEqual({ ok: true, value: "2459845" });
+  });
+
   it("links to Hardcover's form to add an edition of the book", async () => {
     const { fetch } = fakeFetch(() =>
       json({ data: { books_by_pk: { id: 1, slug: "dune", title: "Dune" } } }),

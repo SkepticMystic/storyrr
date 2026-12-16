@@ -10,7 +10,7 @@ import type { AppDatabase } from "#/server/db/client";
 import { media, request } from "#/server/db/schema";
 import { formatDefaults } from "#/server/settings/definitions";
 import type { ServiceError } from "#/server/services/result";
-import { chaptarrProviderId, mediaSources } from "#/server/sources";
+import { chaptarrProviderId, mediaSources, SENT_PROVIDER_ID } from "#/server/sources";
 
 import { OWNED_AT_SUBMIT } from "./availability";
 import type { SettingsStore } from "#/server/settings/store";
@@ -76,7 +76,7 @@ async function submit(
   const refused = await refusedLanguages({ services, settings }, format, row.media.metadata);
   if (refused) return failWith({ code: "language_not_accepted", languages: refused });
 
-  const providerId = chaptarrProviderId(row.media.source, row.media.externalId);
+  const providerId = await currentProviderId(services, row.media);
   if (!providerId) return failWith({ code: "unsupported" });
   const defaults = await settings.get(formatDefaults[format]);
   if (!defaults) return failWith({ code: "defaults_missing", format });
@@ -118,12 +118,27 @@ async function submit(
               : { chaptarrPendingId: result.value.pendingId }),
             chaptarrForeignBookId: result.value.foreignBookId,
           }),
+      [SENT_PROVIDER_ID]: providerId,
       ...(ownedBefore ? { [OWNED_AT_SUBMIT]: 1 } : {}),
     },
   });
 }
 
 /** Chaptarr can't be reached or says to come back later: worth another try, unlike a refusal. */
+/**
+ * The provider ID to send. Hardcover merges duplicate entries, and Chaptarr only
+ * knows the one kept: a book merged since it was stored is sent under that one.
+ * Best effort: when Hardcover can't say, the stored ID is sent as it is.
+ */
+async function currentProviderId(
+  services: Services,
+  stored: { source: string; externalId: string },
+): Promise<string | null> {
+  if (stored.source !== "hardcover") return chaptarrProviderId(stored.source, stored.externalId);
+  const canonical = await (await services.hardcover())?.canonicalId(stored.externalId);
+  return chaptarrProviderId("hardcover", canonical?.ok ? canonical.value : stored.externalId);
+}
+
 function isTemporarilyDown(error: ServiceError): boolean {
   return (
     error.kind === "retryable" &&

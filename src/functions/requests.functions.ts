@@ -48,7 +48,7 @@ import {
 import { services } from "#/server/services";
 import { removeBook } from "#/server/services/chaptarr/client";
 import { settings } from "#/server/settings";
-import { chaptarrProviderId, mediaSources } from "#/server/sources";
+import { mediaSources, requestProviderId } from "#/server/sources";
 
 /** Submission can take a while (Chaptarr refreshes the author): never block the caller on it. */
 function submitInBackground(requestId: string) {
@@ -296,13 +296,14 @@ export const removeFromChaptarr = createServerFn({ method: "POST" })
         format: request.format,
         source: media.source,
         externalId: media.externalId,
+        backendRef: request.backendRef,
       })
       .from(request)
       .innerJoin(media, eq(media.id, request.mediaId))
       .where(eq(request.id, data.id))
       .get();
     if (!row) return notFound();
-    const providerId = chaptarrProviderId(row.source, row.externalId);
+    const providerId = requestProviderId(row);
     if (!providerId) throw new Error(m.request_error_unsupported());
     const chaptarr = await services.chaptarr();
     if (!chaptarr)
