@@ -89,10 +89,14 @@ async function submit(
     metadataProfileId: defaults.metadataProfileId,
   });
   if (!result.ok) {
+    const error: RequestError = { code: "service", service: "chaptarr", ...result.error };
     // Chaptarr is restarting or busy: stay approved, the job tries again in a few minutes.
     // (A timeout is not in that case: Chaptarr may have taken the request.)
-    if (isTemporarilyDown(result.error)) return "approved";
-    return failWith({ code: "service", service: "chaptarr", ...result.error });
+    if (isTemporarilyDown(result.error) && !waitedTooLong(row.request)) {
+      noteWaiting(db, row.request, row.media.title, error);
+      return "approved";
+    }
+    return failWith(error);
   }
 
   // Was the title already in a library (by title alone)? Then that match can't
@@ -124,6 +128,32 @@ function isTemporarilyDown(error: ServiceError): boolean {
   return (
     error.kind === "retryable" &&
     (error.network === "unreachable" || [429, 502, 503, 504].includes(error.status ?? 0))
+  );
+}
+
+/** How long a request waits for a Chaptarr that keeps saying "later" before it fails. */
+export const SUBMIT_GIVE_UP_MS = 24 * 60 * 60 * 1000;
+
+type WaitingRequest = { id: string; lastError: string | null; updatedAt: Date };
+
+/** Whether Chaptarr has been putting this request off for too long (since `noteWaiting` first wrote). */
+const waitedTooLong = (row: WaitingRequest) =>
+  row.lastError !== null && Date.now() - row.updatedAt.getTime() >= SUBMIT_GIVE_UP_MS;
+
+/**
+ * Keeps why an approved request isn't sent yet, for its line in Requests and
+ * the server log. Written when the reason changes, not at every attempt, and
+ * `updatedAt` stays at the first failed attempt: the wait is counted from it.
+ */
+function noteWaiting(db: AppDatabase, row: WaitingRequest, title: string, error: RequestError) {
+  const reason = encodeRequestError(error);
+  if (row.lastError === reason) return;
+  db.update(request)
+    .set({ lastError: reason, ...(row.lastError === null ? {} : { updatedAt: row.updatedAt }) })
+    .where(eq(request.id, row.id))
+    .run();
+  console.warn(
+    `Request for "${title}" not sent yet, trying again every few minutes: ${"message" in error ? error.message : error.code}`,
   );
 }
 

@@ -53,6 +53,11 @@ export function RequestRow({ request }: { request: RequestListItem }) {
   const retry = useRequestAction((vars: { id: string }) => retryFn({ data: vars }), "approved");
   const error = retry.error;
   const failure = request.status === "failed" ? describeRequestError(request.lastError) : null;
+  // Approved but Chaptarr keeps saying "later": say so instead of looking forgotten.
+  const waiting =
+    request.status === "approved" && request.lastError
+      ? m.request_not_sent_yet({ reason: describeRequestError(request.lastError) ?? "" })
+      : null;
   const manager = can(user, "manage_requests");
   // Like Seerr: managers delete any request; requesters withdraw their own while pending.
   const canDelete = manager || (request.status === "pending" && request.requester?.id === user.id);
@@ -172,10 +177,11 @@ export function RequestRow({ request }: { request: RequestListItem }) {
           ) : null}
         </div>
       </div>
-      {failure || error || historyOpen ? (
+      {failure || waiting || error || historyOpen ? (
         // Full width under the line: what went wrong, and the history when opened.
         <div className="relative flex flex-col gap-3 border-t px-4 py-3">
           {failure ? <p className="text-sm text-destructive">{failure}</p> : null}
+          {waiting ? <p className="text-sm text-muted-foreground">{waiting}</p> : null}
           {error ? <FormError message={error.message || m.error_generic()} /> : null}
           {historyOpen ? <RequestHistory requestId={request.id} /> : null}
         </div>

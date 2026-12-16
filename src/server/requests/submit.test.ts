@@ -17,7 +17,7 @@ import { createSettingsStore, type SettingsStore } from "#/server/settings/store
 import { checkAvailability, removeDeleted } from "./availability";
 import { clearLanguagePolicyCache } from "./language-policy";
 import { listRequests } from "./queries";
-import { failStuckRequests, submitApproved, submitRequest } from "./submit";
+import { failStuckRequests, SUBMIT_GIVE_UP_MS, submitApproved, submitRequest } from "./submit";
 import { createRequest } from "./transitions";
 
 let db: AppDatabase;
@@ -95,6 +95,38 @@ describe("submitRequest", () => {
     expect(await submitRequest({ ...d, services: down }, requestId)).toBe("approved");
     expect(statusOf(requestId)?.status).toBe("approved");
     expect(await submitRequest(d, requestId)).toBe("submitted");
+  });
+
+  it("says why an approved request isn't sent yet, then fails after a day of it", async () => {
+    const d = deps();
+    const notReady = createServices(settings, () =>
+      Promise.resolve(
+        Response.json({ message: "Metadata for az:X is not ready" }, { status: 503 }),
+      ),
+    );
+    expect(await submitRequest({ ...d, services: notReady }, requestId)).toBe("approved");
+    expect(describeRequestError(statusOf(requestId)?.lastError)).toMatch(/is not ready/);
+
+    // Still within the day: nothing changes, the first attempt's time is kept.
+    const firstAttempt = statusOf(requestId)?.updatedAt;
+    expect(await submitRequest({ ...d, services: notReady }, requestId)).toBe("approved");
+    expect(statusOf(requestId)?.updatedAt).toEqual(firstAttempt);
+
+    db.update(request)
+      .set({ updatedAt: new Date(Date.now() - SUBMIT_GIVE_UP_MS - 1000) })
+      .where(eq(request.id, requestId))
+      .run();
+    expect(await submitRequest({ ...d, services: notReady }, requestId)).toBe("failed");
+    expect(describeRequestError(statusOf(requestId)?.lastError)).toMatch(/is not ready/);
+  });
+
+  it("forgets the reason once Chaptarr takes the request", async () => {
+    const d = deps();
+    const down = createServices(settings, () => Promise.resolve(new Response("", { status: 503 })));
+    await submitRequest({ ...d, services: down }, requestId);
+    expect(statusOf(requestId)?.lastError).not.toBeNull();
+    expect(await submitRequest(d, requestId)).toBe("submitted");
+    expect(statusOf(requestId)?.lastError).toBeNull();
   });
 
   it("fails with the upstream reason when Chaptarr refuses", async () => {
