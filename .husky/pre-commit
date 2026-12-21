@@ -1,0 +1,4 @@
+# Format and lint before each commit (a few seconds). Tests run in CI and with `bun run check`.
+# The lint needs the compiled messages' types: compile them once if they are missing.
+[ -d src/paraglide ] || bun run i18n:compile
+bun run format:check && bun run lint

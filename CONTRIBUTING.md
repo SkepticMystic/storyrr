@@ -26,6 +26,8 @@ No configuration is needed: the database goes to `database/dev.db` (git-ignored,
 
 `.env.local` and the `*.db` files are git-ignored: never commit them.
 
+`bun install` also sets up a Git pre-commit hook ([husky](https://typicode.github.io/husky/), `.husky/pre-commit`): each commit first runs the format check and the lint, a few seconds. Tests run in CI and with `bun run check`.
+
 | Script                | What it does                                                          |
 | --------------------- | --------------------------------------------------------------------- |
 | `bun run dev`         | Dev server with hot reload                                            |
