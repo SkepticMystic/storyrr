@@ -28,6 +28,10 @@ import { m } from "#/paraglide/messages.js";
 
 import { issueTypeLabels } from "./issue-labels";
 
+type IssueFormValues = { type: IssueType; message: string };
+// Typed here: an inline `type: "other"` would make the form's type a plain string.
+const EMPTY_ISSUE: IssueFormValues = { type: "other", message: "" };
+
 const isIssueType = (value: string | null): value is IssueType =>
   ISSUE_TYPES.some((t) => t === value);
 
@@ -47,7 +51,7 @@ export function ReportIssueDialog({
   const reportFn = useServerFn(reportIssue);
   const messageId = useId();
   const report = useMutation({
-    mutationFn: (data: { type: IssueType; message: string }) =>
+    mutationFn: (data: IssueFormValues) =>
       reportFn({ data: { media: { type, id: externalId }, ...data } }),
     onSuccess: async ({ id }) => {
       setOpen(false);
@@ -56,7 +60,7 @@ export function ReportIssueDialog({
     },
   });
   const form = useForm({
-    defaultValues: { type: "other" as IssueType, message: "" },
+    defaultValues: EMPTY_ISSUE,
     validators: { onSubmit: IssueFormSchema },
     onSubmit: async ({ value }) => {
       await report.mutateAsync(value).catch(() => undefined);

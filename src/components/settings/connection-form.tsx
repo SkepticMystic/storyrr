@@ -60,8 +60,10 @@ export function ConnectionForm({
     mutationFn: (connection: ConnectionForm) => testFn({ data: { service, connection } }),
     onMutate: () => setFeedback(null),
     onSuccess: (result) => {
-      if (!result.ok)
-        return setFeedback({ tone: "error", message: serviceErrorMessage(service, result.error) });
+      if (!result.ok) {
+        setFeedback({ tone: "error", message: serviceErrorMessage(service, result.error) });
+        return;
+      }
       toast.success(
         service === "chaptarr"
           ? [

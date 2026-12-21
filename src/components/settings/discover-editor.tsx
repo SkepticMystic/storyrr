@@ -100,7 +100,7 @@ export function DiscoverEditor() {
   };
   const form = useForm({
     defaultValues: {
-      type: "ebook" as SearchableType,
+      type: "ebook",
       title: "",
       // One set per format, so switching the format back keeps what was chosen.
       audiobookFilters: NO_AUDIOBOOK_FILTERS,

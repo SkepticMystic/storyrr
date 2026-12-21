@@ -51,7 +51,10 @@ export function SecretField({
   const [revealing, setRevealing] = useState(false);
   const [revealError, setRevealError] = useState<string | null>(null);
   const toggle = async () => {
-    if (visible) return setVisible(false);
+    if (visible) {
+      setVisible(false);
+      return;
+    }
     // Nothing typed yet: show the saved one.
     if (!value && saved && onReveal) {
       setRevealing(true);
