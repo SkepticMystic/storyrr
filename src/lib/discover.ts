@@ -96,3 +96,39 @@ export function withNewBuiltInRows(saved: readonly DiscoverRow[]): DiscoverRow[]
   const known = new Set(saved.map((row) => row.id));
   return [...saved, ...DEFAULT_DISCOVER_LAYOUT.filter((row) => !known.has(row.id))];
 }
+
+/**
+ * The rows with the dragged ones moved before or after the row they were dropped by
+ * (Settings → General → Discover).
+ */
+export function reorderRows<T extends { id: string }>(
+  rows: readonly T[],
+  keys: ReadonlySet<string | number>,
+  target: { key: string | number; dropPosition: "before" | "after" | "on" },
+): T[] {
+  const moved = rows.filter((row) => keys.has(row.id));
+  const rest = rows.filter((row) => !keys.has(row.id));
+  const at = rest.findIndex((row) => row.id === target.key);
+  // Dropped by itself: nothing moves.
+  if (at === -1) return [...rows];
+  const index = target.dropPosition === "after" ? at + 1 : at;
+  return [...rest.slice(0, index), ...moved, ...rest.slice(index)];
+}
+
+/** A value's JSON with object keys in order and `undefined` left out. */
+function stableJson(value: unknown): string {
+  return JSON.stringify(value, (_key, item: unknown) =>
+    item && typeof item === "object" && !Array.isArray(item)
+      ? Object.fromEntries(
+          Object.entries(item)
+            .filter(([, entry]) => entry !== undefined)
+            .toSorted(([a], [b]) => a.localeCompare(b)),
+        )
+      : item,
+  );
+}
+
+/** Whether two layouts are the same rows in the same order, whatever their keys' order. */
+export function sameLayout(a: readonly DiscoverRow[], b: readonly DiscoverRow[]): boolean {
+  return stableJson(a) === stableJson(b);
+}
