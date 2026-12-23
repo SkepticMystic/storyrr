@@ -32,6 +32,10 @@ updates:
       # Still RC: read the changelog before merging (AGENTS.md › Stack).
       drizzle:
         patterns: ["drizzle-orm", "drizzle-kit", "drizzle-valibot"]
+      # They share React contexts: two versions side by side silently break what relies
+      # on them (AGENTS.md › Conventions). Both are pinned and move together.
+      react-aria:
+        patterns: ["react-aria", "react-aria-components"]
       # The rest of the minor and patch updates, in one pull request.
       minor-and-patch:
         update-types: [minor, patch]
