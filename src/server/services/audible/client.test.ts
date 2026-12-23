@@ -206,3 +206,15 @@ describe("Audible bestsellers", () => {
     expect(calls[1]?.url.searchParams.get("asins")).toBe("B000000001,B000000002");
   });
 });
+
+describe("Audible author by name", () => {
+  it("names the author most of that name's books are by, or nobody", async () => {
+    const { fetch, calls } = fakeFetch(() => json(search));
+    const client = createAudibleClient({ fetch, region: "fr" });
+
+    const found = await client.findAuthor("frank herbert");
+    expect(calls[0]?.url.searchParams.get("author")).toBe("frank herbert");
+    expect(found).toEqual({ ok: true, value: "B000APO5OM" });
+    expect(await client.findAuthor("Brian Herbert Jr")).toEqual({ ok: true, value: null });
+  });
+});

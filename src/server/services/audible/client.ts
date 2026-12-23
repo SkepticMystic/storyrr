@@ -11,6 +11,7 @@ import type {
 } from "#/lib/media";
 import { fail, ok, requestJson, type FetchFn, type ServiceResult } from "#/server/services/result";
 
+import { sameAuthorName } from "#/lib/authors";
 import { audibleHost, type AudibleRegion } from "#/lib/audible-regions";
 import { EXPLORE_PAGE_SIZE, type AudiobookFilters, type AudiobookSort } from "#/lib/explore";
 import { canonicalLanguage } from "#/lib/languages";
@@ -252,6 +253,21 @@ export function createAudibleClient({
         imageUrl: profile.ok ? profile.value.image : undefined,
         items: books.value.filter((book) => book.authorRefs?.some((a) => a.id === asin)),
       });
+    },
+
+    /**
+     * The ASIN of the author with this very name (see `sameAuthorName`), or null: the one
+     * most of the books Audible lists for that name are by.
+     */
+    async findAuthor(name: string): Promise<ServiceResult<string | null>> {
+      const books = await list({ author: name, products_sort_by: "Relevance" }, 50);
+      if (!books.ok) return books;
+      const counts = new Map<string, number>();
+      for (const book of books.value)
+        for (const ref of book.authorRefs ?? [])
+          if (sameAuthorName(ref.name, name)) counts.set(ref.id, (counts.get(ref.id) ?? 0) + 1);
+      const [best] = [...counts].toSorted((x, y) => y[1] - x[1]);
+      return ok(best ? best[0] : null);
     },
 
     async getByAsin(asin: string): Promise<ServiceResult<MediaDetails>> {

@@ -1,3 +1,5 @@
+import { useId } from "react";
+
 import { FormError } from "#/components/form/form-error";
 import { MediaCard } from "#/components/media/media-card";
 import type { MediaSummary } from "#/lib/media";
@@ -18,6 +20,8 @@ export function CollectionPage({
   items,
   acceptedLanguages,
   actions,
+  heading,
+  children,
 }: {
   type: SearchableType;
   kicker: string;
@@ -27,6 +31,9 @@ export function CollectionPage({
   items: Annotated[];
   acceptedLanguages: readonly string[] | null;
   actions?: React.ReactNode;
+  /** A title above the works, when the page has more sections (`children`) after them. */
+  heading?: string;
+  children?: React.ReactNode;
 }) {
   const cachedUrl = useImageUrl();
   return (
@@ -48,7 +55,7 @@ export function CollectionPage({
             {m.collection_count({ count: items.length })}
           </p>
           {description ? (
-            <p className="line-clamp-6 max-w-3xl text-sm whitespace-pre-line text-muted-foreground">
+            <p className="line-clamp-6 max-w-3xl text-sm wrap-anywhere whitespace-pre-line text-muted-foreground">
               {description}
             </p>
           ) : null}
@@ -58,15 +65,47 @@ export function CollectionPage({
       {items.length === 0 ? (
         <p className="text-muted-foreground">{m.collection_empty()}</p>
       ) : (
-        <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-          {items.map((item) => (
-            <li key={item.externalId}>
-              <MediaCard type={type} item={item} acceptedLanguages={acceptedLanguages} />
-            </li>
-          ))}
-        </ul>
+        <CollectionSection
+          type={type}
+          heading={heading}
+          items={items}
+          acceptedLanguages={acceptedLanguages}
+        />
       )}
+      {children}
     </div>
+  );
+}
+
+/** A grid of works, under a title when the page shows several (an author's two formats). */
+export function CollectionSection({
+  type,
+  heading,
+  items,
+  acceptedLanguages,
+}: {
+  type: SearchableType;
+  heading?: string;
+  items: Annotated[];
+  acceptedLanguages: readonly string[] | null;
+}) {
+  const headingId = useId();
+  return (
+    <section aria-labelledby={heading ? headingId : undefined} className="flex flex-col gap-4">
+      {heading ? (
+        <h2 id={headingId} className="flex items-baseline gap-2 text-xl font-semibold">
+          {heading}
+          <span className="text-sm font-normal text-muted-foreground">{items.length}</span>
+        </h2>
+      ) : null}
+      <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+        {items.map((item) => (
+          <li key={item.externalId}>
+            <MediaCard type={type} item={item} acceptedLanguages={acceptedLanguages} />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

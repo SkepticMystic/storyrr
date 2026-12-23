@@ -39,6 +39,8 @@ export type MediaSource = {
   ): Promise<ServiceResult<SeriesSummary[]>>;
   /** An author's works (`name`: Audible searches by name). */
   author(services: Services, id: string, name: string): Promise<ServiceResult<MediaCollection>>;
+  /** This catalog's ID for the author of that name, or null (the catalogs share no author ID). */
+  findAuthor(services: Services, name: string): Promise<ServiceResult<string | null>>;
   /** A genre's or keyword's titles, most popular first (`id`: MediaTag.id). */
   tag(services: Services, id: string, page: number): Promise<ServiceResult<MediaTagPage>>;
   /**
@@ -74,6 +76,9 @@ const audiobooks: MediaSource = {
   relatedSeries: async () => ok([]),
   async author(services, id, name) {
     return (await services.audible()).author(id, name);
+  },
+  async findAuthor(services, name) {
+    return (await services.audible()).findAuthor(name);
   },
   async tag(services, id, page) {
     return (await services.audible()).category(id, page);
@@ -161,6 +166,12 @@ const ebooks: MediaSource = {
   async author(services, id) {
     const hardcover = await services.hardcover();
     return hardcover ? hardcover.author(id) : fail("not_configured", "Hardcover token missing");
+  },
+  async findAuthor(services, name) {
+    const hardcover = await services.hardcover();
+    return hardcover
+      ? hardcover.findAuthor(name)
+      : fail("not_configured", "Hardcover token missing");
   },
   async tag(services, id, page) {
     const hardcover = await services.hardcover();
