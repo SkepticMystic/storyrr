@@ -2,7 +2,7 @@ import { useForm } from "@tanstack/react-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouteContext } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { DownloadIcon, InfoIcon } from "lucide-react";
+import { DownloadIcon, InfoIcon } from "#/components/icons";
 import { useState } from "react";
 
 import { FormError } from "#/components/form/form-error";

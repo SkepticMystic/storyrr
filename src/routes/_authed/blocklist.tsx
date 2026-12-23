@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient, useSuspenseQuery, queryOptions } from "@tanstack/react-query";
 import { Link, createFileRoute, redirect } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { BanIcon } from "lucide-react";
+import { BanIcon } from "#/components/icons";
 
 import { FormError } from "#/components/form/form-error";
 import { Cover } from "#/components/media/cover";

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { RefreshCwIcon } from "lucide-react";
+import { RefreshCwIcon } from "#/components/icons";
 import { useState } from "react";
 import * as v from "valibot";
 

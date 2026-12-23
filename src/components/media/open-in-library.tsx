@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { BookOpenIcon, ChevronDownIcon, HeadphonesIcon } from "lucide-react";
+import { BookOpenIcon, ChevronDownIcon, HeadphonesIcon } from "#/components/icons";
 
 import { Button, LinkButton } from "#/components/ui/button";
 import {

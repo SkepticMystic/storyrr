@@ -1,7 +1,7 @@
 import { useForm } from "@tanstack/react-form";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ExternalLinkIcon } from "lucide-react";
+import { ExternalLinkIcon } from "#/components/icons";
 import { useState } from "react";
 import { toast } from "sonner";
 

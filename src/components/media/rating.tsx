@@ -1,4 +1,4 @@
-import { StarIcon } from "lucide-react";
+import { StarIcon } from "#/components/icons";
 
 import type { MediaRating } from "#/lib/media";
 import type { SearchableType } from "#/lib/media-types";

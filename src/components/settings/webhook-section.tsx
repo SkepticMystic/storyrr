@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { CheckIcon, CopyIcon } from "lucide-react";
+import { CheckIcon, CopyIcon } from "#/components/icons";
 import { useId, useState } from "react";
 
 import { FormError } from "#/components/form/form-error";

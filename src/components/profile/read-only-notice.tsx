@@ -1,4 +1,4 @@
-import { LockIcon } from "lucide-react";
+import { LockIcon } from "#/components/icons";
 
 import { Alert, AlertDescription } from "#/components/ui/alert";
 import { m } from "#/paraglide/messages.js";

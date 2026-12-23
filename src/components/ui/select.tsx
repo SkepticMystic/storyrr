@@ -22,7 +22,7 @@ import {
 } from "react-aria-components";
 
 import { InputGroup, InputGroupAddon, InputGroupInput } from "#/components/ui/input-group.tsx";
-import { ChevronDownIcon, SearchIcon, CheckIcon } from "lucide-react";
+import { ChevronDownIcon, SearchIcon, CheckIcon } from "#/components/icons";
 
 function Select<T extends object, M extends "single" | "multiple" = "single">({
   className,

@@ -1,5 +1,5 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { UserIcon } from "lucide-react";
+import { UserIcon } from "#/components/icons";
 
 import { TabNav } from "#/components/layout/tab-nav";
 import { accountQuery } from "#/lib/queries/profile";
