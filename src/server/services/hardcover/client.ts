@@ -10,6 +10,7 @@ import type {
   MediaTagPage,
   SeriesSummary,
 } from "#/lib/media";
+import { sameAuthorName } from "#/lib/authors";
 import { titleKey } from "#/lib/match";
 import { hardcoverTagName } from "#/lib/hardcover-tags";
 import { isCollectionPosition, seriesTags } from "#/lib/series";
@@ -151,6 +152,7 @@ const SeriesDataSchema = v.object({
       id: v.number(),
       name: v.string(),
       description: v.optional(v.nullable(v.string())),
+      is_completed: v.optional(v.nullable(v.boolean())),
       book_series: v.optional(
         v.array(
           v.looseObject({
@@ -264,7 +266,7 @@ const SERIES_COLLECTIONS = 12;
 // (box sets, omnibuses), the most read first.
 const SERIES_QUERY = `query StoryrrSeries($id: Int!) {
   series_by_pk(id: $id) {
-    id name description
+    id name description is_completed
     book_series(
       where: {compilation: {_eq: false}, book: {canonical_id: {_is_null: true}}}
       distinct_on: position
@@ -385,6 +387,31 @@ export function exploreQuery(filters: BookFilters, today = new Date()) {
 const ExploreDataSchema = v.object({ books: v.array(BookSchema) });
 
 // Series search documents, checked live on 2026-11-25 (no cover: the first book's is used).
+const AUTHOR_SEARCH_QUERY = `query StoryrrAuthorSearch($query: String!, $perPage: Int!) {
+  search(query: $query, query_type: "Author", per_page: $perPage, page: 1) { results }
+}`;
+
+// Checked live on 2026-12-23: author documents carry `id`, `name`, `books_count` and
+// `alternate_names` (a pen name lists the real one there: "Robert Galbraith" lists "J.K. Rowling").
+const AuthorSearchDataSchema = v.object({
+  search: v.object({
+    results: v.looseObject({
+      hits: v.optional(
+        v.array(
+          v.looseObject({
+            document: v.looseObject({
+              id: v.union([v.string(), v.number()]),
+              name: v.string(),
+              books_count: v.optional(v.nullable(v.number())),
+            }),
+          }),
+        ),
+        [],
+      ),
+    }),
+  }),
+});
+
 const SeriesSearchDataSchema = v.object({
   search: v.object({
     results: v.looseObject({
@@ -584,14 +611,7 @@ export function createHardcoverClient({ token, fetch }: { token: string; fetch: 
       const books = await graphql(BOOKS_QUERY, { ids }, BooksDataSchema);
       if (!books.ok) return books;
       const byId = new Map(books.value.books.map((book) => [book.id, book]));
-      return ok(
-        ids.flatMap((id) => {
-          const book = byId.get(id);
-          if (!book?.title) return [];
-          const { description: _description, ...summary } = toDetails(book);
-          return [summary];
-        }),
-      );
+      return ok(ids.flatMap((id) => listItem(byId.get(id))));
     },
 
     /** A series' main books in reading order. */
@@ -612,6 +632,7 @@ export function createHardcoverClient({ token, fetch }: { token: string; fetch: 
             {
               ...summary,
               series: [{ name: series.name, id, position: details ?? positionText(position) }],
+              // Kept in its series, where it shows the series goes on; left out of every list.
             },
           ];
         });
@@ -621,6 +642,8 @@ export function createHardcoverClient({ token, fetch }: { token: string; fetch: 
       return ok({
         name: series.name,
         description: series.description ? htmlToText(series.description) : undefined,
+        // Rarely filled in (3 of 12 well-known series, checked live on 2026-12-23).
+        completed: series.is_completed ?? undefined,
         items: main.filter((item) => !isCollection(item)),
         tags: seriesTags(
           series.book_series
@@ -633,6 +656,25 @@ export function createHardcoverClient({ token, fetch }: { token: string; fetch: 
           (item, index) => collections.findIndex((c) => c.externalId === item.externalId) === index,
         ),
       });
+    },
+
+    /**
+     * The ID of the author with this very name (see `sameAuthorName`), or null. Alternate
+     * names are left out on purpose: a pen name is another shelf. Of two namesakes, the
+     * one with the most books.
+     */
+    async findAuthor(name: string): Promise<ServiceResult<string | null>> {
+      const result = await graphql(
+        AUTHOR_SEARCH_QUERY,
+        { query: name, perPage: 10 },
+        AuthorSearchDataSchema,
+      );
+      if (!result.ok) return result;
+      const [best] = result.value.search.results.hits
+        .map(({ document }) => document)
+        .filter((doc) => sameAuthorName(doc.name, name) && (doc.books_count ?? 0) > 0)
+        .toSorted((x, y) => (y.books_count ?? 0) - (x.books_count ?? 0));
+      return ok(best ? String(best.id) : null);
     },
 
     /** An author's books, the most read first, with their bio and photo. */
@@ -650,10 +692,9 @@ export function createHardcoverClient({ token, fetch }: { token: string; fetch: 
         description: author.bio ? htmlToText(author.bio) : undefined,
         imageUrl: author.image?.url ?? undefined,
         items: author.contributions.flatMap(({ book }) => {
-          if (!book?.title || seen.has(book.id)) return [];
+          if (!book || seen.has(book.id)) return [];
           seen.add(book.id);
-          const { description: _description, ...summary } = toDetails(book);
-          return [summary];
+          return listItem(book);
         }),
       });
     },
@@ -667,13 +708,7 @@ export function createHardcoverClient({ token, fetch }: { token: string; fetch: 
         ExploreDataSchema,
       );
       if (!result.ok) return result;
-      return ok(
-        result.value.books.flatMap((book) => {
-          if (!book.title) return [];
-          const { description: _description, ...summary } = toDetails(book);
-          return [summary];
-        }),
-      );
+      return ok(result.value.books.flatMap(listItem));
     },
 
     /** The most used genres, for the Books page's genre filter. */
@@ -697,11 +732,7 @@ export function createHardcoverClient({ token, fetch }: { token: string; fetch: 
       if (!tag) return fail("not_found", `No Hardcover tag ${slug}`);
       return ok({
         name: hardcoverTagName(tag.tag),
-        items: result.value.books.flatMap((book) => {
-          if (!book.title) return [];
-          const { description: _description, ...summary } = toDetails(book);
-          return [summary];
-        }),
+        items: result.value.books.flatMap(listItem),
       });
     },
 
@@ -762,7 +793,7 @@ const positionText = (position: number | null | undefined) =>
   position === null || position === undefined ? undefined : String(position);
 
 function toSummary(document: SearchDocument): MediaSummary | null {
-  if (!document.title) return null;
+  if (!document.title || isUnannounced(document.title, document.release_year)) return null;
   const seriesName = document.series_names?.[0];
   return {
     type: "ebook",
@@ -810,6 +841,27 @@ function bookRating(book: HardcoverBook): MediaRating | undefined {
     : undefined;
 }
 
+/**
+ * A volume announced before it has a title: Hardcover members add it as "Untitled" (or
+ * "Untitled Stormlight Archive #10") with no release date, to hold its place in the
+ * series. Checked live on 2026-12-23: nothing else tells it apart. A book's `state` is
+ * "pending" on published books too, and some of these records carry a language or lack
+ * a cover like many real books. A book really called "Untitled" has a release date.
+ */
+export function isUnannounced(
+  title: string | null | undefined,
+  released: string | number | null | undefined,
+): boolean {
+  return !released && /^untitled(?:\s|$)/iu.test(title?.trim() ?? "");
+}
+
+/** A book as a list item: nothing for a record without a title, or not announced yet. */
+function listItem(book: HardcoverBook | null | undefined): MediaSummary[] {
+  if (!book?.title || isUnannounced(book.title, book.release_date)) return [];
+  const { description: _description, ...summary } = toDetails(book);
+  return [summary];
+}
+
 function toDetails(book: HardcoverBook): MediaDetails {
   const series = book.featured_book_series;
   const edition = book.default_ebook_edition;
@@ -818,6 +870,7 @@ function toDetails(book: HardcoverBook): MediaDetails {
     source: "hardcover",
     externalId: String(book.id),
     title: book.title ?? "",
+    ...(isUnannounced(book.title ?? "", book.release_date) ? { unannounced: true } : {}),
     subtitle: book.subtitle ?? undefined,
     authors: book.contributions.flatMap((c) => (c.author ? [c.author.name] : [])),
     authorRefs: book.contributions.flatMap((c) =>

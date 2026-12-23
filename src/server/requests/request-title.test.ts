@@ -8,7 +8,13 @@ import { fakeChaptarr } from "#/server/services/chaptarr/fake";
 import { createServices } from "#/server/services/factory";
 import { json } from "#/server/services/test-utils";
 import { deriveSettingsKey } from "#/server/settings/crypto";
-import { audiobookDefaults, chaptarrConnection, userSettings } from "#/server/settings/definitions";
+import {
+  audiobookDefaults,
+  chaptarrConnection,
+  ebookDefaults,
+  hardcoverToken,
+  userSettings,
+} from "#/server/settings/definitions";
 import { createSettingsStore, type SettingsStore } from "#/server/settings/store";
 
 import { block } from "./blocklist";
@@ -27,6 +33,9 @@ function deps(chaptarr = fakeChaptarr()) {
   // Audible answers with the recorded Dune product; everything else is Chaptarr.
   const fetch: typeof globalThis.fetch = async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : input.toString());
+    // Hardcover only holds a placeholder for this volume.
+    if (url.hostname === "api.hardcover.app")
+      return json({ data: { books_by_pk: { id: 77, title: "Untitled", release_date: null } } });
     if (url.hostname.startsWith("api.audible."))
       return url.pathname.endsWith(ASIN) ? json(product) : json({}, 404);
     return chaptarr.fetch(input, init);
@@ -114,6 +123,22 @@ describe("requestTitle", () => {
     expect(await outcome(requestTitle(deps(), caller("alice", ["request_audiobook"]), dune))).toBe(
       409,
     );
+  });
+
+  it("refuses a volume that is not announced yet", async () => {
+    await settings.set(hardcoverToken, "token");
+    await settings.set(ebookDefaults, {
+      rootFolderPath: "/books",
+      qualityProfileId: 1,
+      metadataProfileId: 2,
+    });
+    expect(
+      await outcome(
+        requestTitle(deps(), caller("alice", ["request_ebook"]), {
+          media: { type: "ebook", id: "77" },
+        }),
+      ),
+    ).toBe(422);
   });
 
   it("refuses a language Chaptarr's metadata profile filters out", async () => {

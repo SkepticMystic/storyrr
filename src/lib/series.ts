@@ -48,6 +48,26 @@ function combineAccepted(values: readonly (boolean | null)[]): boolean | null {
   return null;
 }
 
+/** Whether a series still goes on, when something says so. */
+export type SeriesProgress = "ongoing" | "completed";
+
+/**
+ * Ongoing when a volume is still to come (not announced yet, or out after today), whatever
+ * the provider says: a finished series can get a new book. Else what the provider says, and
+ * nothing when it doesn't: most series carry no such flag, and a guess would mislead.
+ */
+export function seriesProgress(
+  completed: boolean | undefined,
+  items: readonly Pick<MediaSummary, "releaseDate" | "unannounced">[],
+  today = new Date(),
+): SeriesProgress | undefined {
+  // ISO dates compare as text; a bare year ("2027") counts once the year is past.
+  const now = today.toISOString().slice(0, 10);
+  if (items.some((item) => item.unannounced || (item.releaseDate ?? "") > now)) return "ongoing";
+  if (completed === undefined) return undefined;
+  return completed ? "completed" : "ongoing";
+}
+
 /** A series' status from its volumes: available when all are, partly when some are. */
 export type SeriesAvailability = "available" | "partial" | "requested" | "none";
 

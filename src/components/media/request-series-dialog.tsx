@@ -2,7 +2,7 @@ import { useForm } from "@tanstack/react-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouteContext } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { DownloadIcon, InfoIcon } from "lucide-react";
+import { DownloadIcon, InfoIcon } from "#/components/icons";
 import { useState } from "react";
 
 import { FormError } from "#/components/form/form-error";
@@ -41,7 +41,7 @@ import { serviceErrorMessage } from "#/lib/service-errors";
 import { m } from "#/paraglide/messages.js";
 
 const isRequestable = (item: AnnotatedTitle) =>
-  item.availability === "none" && item.accepted !== false;
+  item.availability === "none" && item.accepted !== false && !item.unannounced;
 
 /**
  * Seerr's season picker for books: request several volumes of a series at once.
@@ -149,6 +149,7 @@ function LoadedSeriesRequestForm({
 }
 
 function VolumeStatus({ item }: { item: AnnotatedTitle }) {
+  if (item.unannounced) return <Badge variant="outline">{m.series_volume_unannounced()}</Badge>;
   if (item.availability !== "none") return <AvailabilityBadge availability={item.availability} />;
   if (item.accepted === false)
     return <Badge variant="outline">{m.media_language_refused_short()}</Badge>;
@@ -263,7 +264,7 @@ function SeriesRequestForm({
                 <TableRow id={item.externalId}>
                   <TableCell className="px-4 py-3">
                     <Switch
-                      aria-label={item.title}
+                      aria-label={item.unannounced ? m.series_volume_unannounced() : item.title}
                       isSelected={selected.includes(item.externalId)}
                       isDisabled={!isRequestable(item)}
                       onChange={(on) =>
@@ -278,7 +279,10 @@ function SeriesRequestForm({
                   <TableCell className="text-muted-foreground">
                     {item.series[0]?.position ?? ""}
                   </TableCell>
-                  <TableCell className="max-w-0 truncate">{item.title}</TableCell>
+                  <TableCell className="max-w-0 truncate">
+                    {/* The catalog's placeholder title ("Untitled") says nothing. */}
+                    {item.unannounced ? "" : item.title}
+                  </TableCell>
                   <TableCell className="px-4 text-right">
                     <VolumeStatus item={item} />
                   </TableCell>

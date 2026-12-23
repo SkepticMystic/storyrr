@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ExternalLinkIcon, LanguagesIcon } from "lucide-react";
+import { ExternalLinkIcon, LanguagesIcon } from "#/components/icons";
 
 import { LinkButton } from "#/components/ui/button";
 import { AvailabilityBadge } from "#/components/media/availability-badge";
@@ -19,6 +19,7 @@ import type { MediaTag } from "#/lib/media";
 import { FORMAT_BADGE, type SearchableType } from "#/lib/media-types";
 import {
   seriesAvailability,
+  seriesProgress,
   seriesRating,
   type AnnotatedTitle,
   type SeriesAvailability,
@@ -98,6 +99,7 @@ export function SeriesView({
   items,
   collections,
   tags,
+  completed,
   acceptedLanguages,
   canRequest,
 }: {
@@ -110,10 +112,16 @@ export function SeriesView({
   collections: AnnotatedTitle[];
   /** The genres and moods most volumes share. */
   tags: MediaTag[];
+  /** Whether the provider says the series is finished, when it says. */
+  completed?: boolean;
   acceptedLanguages: readonly string[] | null;
   canRequest: boolean;
 }) {
   const imageUrl = useImageUrl();
+  // Volumes not announced yet keep their row, out of the counts and of Request the series.
+  const listed = items;
+  const progress = seriesProgress(completed, listed);
+  items = items.filter((item) => !item.unannounced);
   const cover = items.find((item) => item.coverUrl)?.coverUrl;
   const authors = seriesAuthors(items);
   // The first author with a page: their other works close the page.
@@ -132,6 +140,14 @@ export function SeriesView({
   const pages = items.reduce((sum, item) => sum + (item.pages ?? 0), 0);
   const facts: [string, React.ReactNode][] = [
     [m.series_fact_volumes(), formatNumber(items.length)],
+    [
+      m.series_fact_status(),
+      progress === "ongoing"
+        ? m.series_status_ongoing()
+        : progress === "completed"
+          ? m.series_status_completed()
+          : null,
+    ],
     [m.series_fact_published(), years],
     [m.series_fact_narrators(), narrators.length > 0 ? formatList(narrators.slice(0, 4)) : null],
     [m.media_publisher(), publishers.length > 0 ? formatList(publishers.slice(0, 3)) : null],
@@ -153,7 +169,7 @@ export function SeriesView({
             className="absolute inset-0 -z-10 size-full scale-110 object-cover opacity-40 blur-2xl"
           />
         ) : null}
-        <div className="absolute inset-0 -z-10 bg-gradient-to-t from-background via-background/80 to-background/40" />
+        <div className="absolute inset-0 -z-10 bg-linear-to-t from-background via-background/80 to-background/40" />
         <div className="flex flex-col gap-6 p-6 sm:flex-row sm:items-end">
           <Cover
             src={cover}
@@ -213,7 +229,7 @@ export function SeriesView({
           {description ? (
             <section className="flex flex-col gap-2">
               <h2 className="font-heading text-xl font-semibold">{m.series_summary()}</h2>
-              <p className="max-w-3xl text-sm leading-relaxed whitespace-pre-line text-muted-foreground">
+              <p className="max-w-3xl text-sm leading-relaxed wrap-anywhere whitespace-pre-line text-muted-foreground">
                 {description}
               </p>
             </section>
@@ -221,11 +237,11 @@ export function SeriesView({
           {allRefused ? <RelatedSeries type={type} seriesId={id} seriesName={name} /> : null}
           <section className="flex flex-col gap-3">
             <h2 className="font-heading text-xl font-semibold">{m.series_volumes()}</h2>
-            {items.length === 0 ? (
+            {listed.length === 0 ? (
               <p className="text-muted-foreground">{m.collection_empty()}</p>
             ) : (
               <ol className="flex flex-col gap-2">
-                {items.map((item) => (
+                {listed.map((item) => (
                   <VolumeRow
                     key={item.externalId}
                     type={type}
@@ -300,6 +316,21 @@ function VolumeRow({
   collection?: boolean;
 }) {
   const position = item.series[0]?.position;
+  // Announced without a title or a date: its place in the series, and nothing to open or request.
+  if (item.unannounced)
+    return (
+      <li className="flex items-center gap-4 rounded-lg border border-dashed p-3">
+        <Cover type={type} className="w-12 shrink-0 rounded-md opacity-60" />
+        <div className="flex min-w-0 flex-col gap-0.5">
+          {position ? (
+            <span className="text-xs font-medium text-muted-foreground">
+              {m.collection_volume({ position })}
+            </span>
+          ) : null}
+          <span className="font-medium text-muted-foreground">{m.series_volume_unannounced()}</span>
+        </div>
+      </li>
+    );
   const refused = item.availability === "none" && item.accepted === false;
   const details = [
     yearOf(item.releaseDate),
