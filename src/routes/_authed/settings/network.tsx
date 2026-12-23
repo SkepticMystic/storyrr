@@ -2,7 +2,7 @@ import { useForm } from "@tanstack/react-form";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Trash2Icon } from "lucide-react";
+import { Trash2Icon } from "#/components/icons";
 import { toast } from "sonner";
 
 import { FormError } from "#/components/form/form-error";
@@ -162,7 +162,10 @@ function NetworkPage() {
                 onPress={() => clear.mutate()}
               >
                 {clear.isPending ? (
-                  <Spinner data-icon="inline-start" />
+                  <Spinner
+                    data-icon="inline-start"
+                    idle={<Trash2Icon data-icon="inline-start" />}
+                  />
                 ) : (
                   <Trash2Icon data-icon="inline-start" />
                 )}

@@ -1,4 +1,4 @@
-import { EyeIcon, EyeOffIcon } from "lucide-react";
+import { EyeIcon, EyeOffIcon } from "#/components/icons";
 import { useId, useState } from "react";
 
 import { SETTINGS_ROW } from "#/components/settings/settings-section";
@@ -101,7 +101,7 @@ export function SecretField({
             isDisabled={revealing}
             onPress={() => void toggle()}
           >
-            {revealing ? <Spinner /> : visible ? <EyeOffIcon /> : <EyeIcon />}
+            {revealing ? <Spinner idle={<EyeIcon />} /> : visible ? <EyeOffIcon /> : <EyeIcon />}
           </InputGroupButton>
         </InputGroupAddon>
       </InputGroup>

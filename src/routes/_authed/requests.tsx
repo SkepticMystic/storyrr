@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { RefreshCwIcon } from "lucide-react";
+import { RefreshCwIcon } from "#/components/icons";
 import type { Key } from "react-aria-components";
 import * as v from "valibot";
 
@@ -94,7 +94,7 @@ function CheckNowButton() {
   return (
     <Button variant="outline" isDisabled={check.isPending} onPress={() => check.mutate()}>
       {check.isPending ? (
-        <Spinner data-icon="inline-start" />
+        <Spinner data-icon="inline-start" idle={<RefreshCwIcon data-icon="inline-start" />} />
       ) : (
         <RefreshCwIcon data-icon="inline-start" />
       )}

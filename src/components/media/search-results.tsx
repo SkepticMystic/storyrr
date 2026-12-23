@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { FormError } from "#/components/form/form-error";
+import { LoadError } from "#/components/load-error";
 import { MediaCard } from "#/components/media/media-card";
 import { MediaRow, MediaRowItem } from "#/components/media/media-row";
 import { SeriesCard } from "#/components/media/series-card";
-import { Skeleton } from "#/components/ui/skeleton";
+import { PosterGridSkeleton, PosterRowSkeleton } from "#/components/media/media-skeleton";
 import type { SearchableType } from "#/lib/media-types";
 import { mediaSearchQuery, seriesSearchQuery } from "#/lib/queries/media";
 import { groupBySeries } from "#/lib/series";
@@ -61,7 +62,13 @@ export function SearchResults({
 
   let message: React.ReactNode = null;
   if (search.isError) {
-    message = <FormError message={search.error.message || m.error_generic()} />;
+    message = (
+      <LoadError
+        error={search.error}
+        onRetry={() => void search.refetch()}
+        isRetrying={search.isFetching}
+      />
+    );
   } else if (search.data && !search.data.ok) {
     message = <FormError message={serviceErrorMessage(providers[type], search.data.error)} />;
   } else if (search.data && entries.length === 0) {
@@ -81,19 +88,20 @@ export function SearchResults({
 
   if (row) {
     return (
-      <MediaRow title={sectionTitles[type]()} action={action}>
-        {search.isPending
-          ? Array.from({ length: 6 }, (_, i) => (
-              <MediaRowItem key={i}>
-                <Skeleton className="aspect-[2/3] w-full" />
-              </MediaRowItem>
-            ))
-          : null}
+      // "See all" leads nowhere when there is nothing to see.
+      <MediaRow title={sectionTitles[type]()} action={entries.length > 0 ? action : undefined}>
+        {search.isPending ? <PosterRowSkeleton type={type} /> : null}
         {message ? <li className="w-full">{message}</li> : cards}
       </MediaRow>
     );
   }
-  if (search.isPending) return <ResultsSkeleton />;
+  if (search.isPending)
+    return (
+      <PosterGridSkeleton
+        type={type}
+        className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
+      />
+    );
   return (
     message ?? (
       <ul
@@ -111,13 +119,3 @@ const entryAccepted = (entry: ReturnType<typeof groupBySeries>[number]) =>
 /** Accepted first, then unknown, then refused (the server's order for titles). */
 const acceptanceRank = (accepted: boolean | null) =>
   accepted === true ? 0 : accepted === null ? 1 : 2;
-
-function ResultsSkeleton() {
-  return (
-    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-      {Array.from({ length: 5 }, (_, i) => (
-        <Skeleton key={i} className="aspect-square w-full" />
-      ))}
-    </div>
-  );
-}

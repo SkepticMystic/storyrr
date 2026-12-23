@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { CheckIcon, CopyIcon, PauseIcon, PlayIcon, SearchIcon } from "lucide-react";
+import { CheckIcon, CopyIcon, PauseIcon, PlayIcon, SearchIcon } from "#/components/icons";
 import { useId, useState } from "react";
 
 import { SelectField } from "#/components/form/select-field";
@@ -123,7 +123,10 @@ function Jobs() {
                       onPress={() => run.mutate(job.name)}
                     >
                       {job.running ? (
-                        <Spinner data-icon="inline-start" />
+                        <Spinner
+                          data-icon="inline-start"
+                          idle={<PlayIcon data-icon="inline-start" />}
+                        />
                       ) : (
                         <PlayIcon data-icon="inline-start" />
                       )}
@@ -211,7 +214,7 @@ function Logs() {
           </InputGroup>
         </div>
       </div>
-      <div className="max-h-[32rem] overflow-y-auto rounded-xl border bg-card font-mono text-xs">
+      <div className="max-h-128 overflow-y-auto rounded-xl border bg-card font-mono text-xs">
         {logs.isPending ? <Spinner className="m-4" /> : null}
         {logs.data?.length === 0 ? (
           <p className="p-4 font-sans text-sm text-muted-foreground">{m.logs_empty()}</p>

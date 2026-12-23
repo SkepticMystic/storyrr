@@ -1,11 +1,12 @@
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowRightIcon } from "lucide-react";
+import { ArrowRightIcon } from "#/components/icons";
 
 import { FormError } from "#/components/form/form-error";
+import { LoadError } from "#/components/load-error";
 import { MediaCard } from "#/components/media/media-card";
-import { MediaRow, MediaRowItem } from "#/components/media/media-row";
-import { Skeleton } from "#/components/ui/skeleton";
+import { MediaRow, MediaRowItem, rowLinkClass } from "#/components/media/media-row";
+import { GenreRowSkeleton, PosterRowSkeleton } from "#/components/media/media-skeleton";
 import type { SearchableType } from "#/lib/media-types";
 import type { exploreMedia, getTrending } from "#/functions/media.functions";
 import type { FilteredDiscoverRow } from "#/lib/discover";
@@ -34,11 +35,7 @@ export function TrendingRow({ type }: { type: SearchableType }) {
       title={titles[type]()}
       result={trending}
       seeAll={
-        <Link
-          to="/browse/$type"
-          params={{ type }}
-          className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-        >
+        <Link to="/browse/$type" params={{ type }} className={rowLinkClass}>
           {m.discover_see_all()}
           <ArrowRightIcon className="size-4" aria-hidden />
         </Link>
@@ -72,27 +69,25 @@ export function GenreRow({ type }: { type: SearchableType }) {
   if (genres.isSuccess && list.length === 0) return null;
   return (
     <MediaRow title={type === "ebook" ? m.discover_genres_books() : m.discover_genres_audiobooks()}>
-      {genres.isPending
-        ? Array.from({ length: 5 }, (_, i) => (
-            <MediaRowItem key={i} wide>
-              <Skeleton className="h-32 w-full rounded-xl" />
-            </MediaRowItem>
-          ))
-        : list.map((genre, index) => (
-            <MediaRowItem key={genre.id} wide>
-              <Link
-                {...(type === "ebook"
-                  ? { to: "/books", search: { genres: [genre.id] } }
-                  : { to: "/audiobooks", search: { genre: genre.id } })}
-                className={cn(
-                  "flex h-32 items-center justify-center rounded-xl p-4 text-center font-heading text-2xl font-semibold text-balance text-white shadow-sm ring-primary/70 transition outline-none hover:scale-[1.02] hover:ring-2 focus-visible:ring-2",
-                  GENRE_COLORS[index % GENRE_COLORS.length],
-                )}
-              >
-                {genre.name}
-              </Link>
-            </MediaRowItem>
-          ))}
+      {genres.isPending ? (
+        <GenreRowSkeleton />
+      ) : (
+        list.map((genre, index) => (
+          <MediaRowItem key={genre.id} wide>
+            <Link
+              {...(type === "ebook"
+                ? { to: "/books", search: { genres: [genre.id] } }
+                : { to: "/audiobooks", search: { genre: genre.id } })}
+              className={cn(
+                "flex h-32 items-center justify-center rounded-xl p-4 text-center font-heading text-2xl font-semibold text-balance text-white shadow-sm ring-primary/70 transition outline-none hover:scale-[1.02] hover:ring-2 focus-visible:ring-2 motion-reduce:transition-none motion-reduce:hover:scale-100",
+                GENRE_COLORS[index % GENRE_COLORS.length],
+              )}
+            >
+              {genre.name}
+            </Link>
+          </MediaRowItem>
+        ))
+      )}
     </MediaRow>
   );
 }
@@ -106,11 +101,7 @@ export function UpcomingRow() {
       title={m.discover_upcoming_books()}
       result={upcoming}
       seeAll={
-        <Link
-          to="/books"
-          search={{ sort: "upcoming" }}
-          className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-        >
+        <Link to="/books" search={{ sort: "upcoming" }} className={rowLinkClass}>
           {m.discover_see_all()}
           <ArrowRightIcon className="size-4" aria-hidden />
         </Link>
@@ -141,7 +132,7 @@ export function FilteredRow({ row }: { row: FilteredDiscoverRow }) {
           {...(row.type === "ebook"
             ? { to: "/books", search: row.filters }
             : { to: "/audiobooks", search: row.filters })}
-          className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+          className={rowLinkClass}
         >
           {m.discover_see_all()}
           <ArrowRightIcon className="size-4" aria-hidden />
@@ -168,15 +159,15 @@ function ResultsRow({
 }) {
   let content: React.ReactNode;
   if (trending.isPending) {
-    content = Array.from({ length: 6 }, (_, i) => (
-      <MediaRowItem key={i}>
-        <Skeleton className="aspect-[2/3] w-full" />
-      </MediaRowItem>
-    ));
+    content = <PosterRowSkeleton type={type} />;
   } else if (trending.isError) {
     content = (
       <li className="w-full">
-        <FormError message={trending.error.message || m.error_generic()} />
+        <LoadError
+          error={trending.error}
+          onRetry={() => void trending.refetch()}
+          isRetrying={trending.isFetching}
+        />
       </li>
     );
   } else if (!trending.data.ok) {

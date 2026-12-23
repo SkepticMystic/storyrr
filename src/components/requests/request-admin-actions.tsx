@@ -1,7 +1,7 @@
 import { useForm } from "@tanstack/react-form";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Trash2Icon } from "lucide-react";
+import { FileXIcon, Trash2Icon } from "#/components/icons";
 import { useId, useState } from "react";
 
 import { FormError, FormSuccess } from "#/components/form/form-error";
@@ -114,7 +114,8 @@ export function RemoveFromChaptarrButton({ id, title }: { id: string; title: str
       }}
     >
       <Button size="sm" variant="destructive">
-        <Trash2Icon data-icon="inline-start" />
+        {/* Not the trash of Delete request beside it: this one removes the book's files. */}
+        <FileXIcon data-icon="inline-start" />
         {m.action_remove_from_chaptarr()}
       </Button>
       <Dialog showCloseButton={false} className="sm:max-w-md">

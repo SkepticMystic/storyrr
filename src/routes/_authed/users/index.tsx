@@ -7,7 +7,7 @@ import {
   PencilIcon,
   SearchIcon,
   Trash2Icon,
-} from "lucide-react";
+} from "#/components/icons";
 import { useId, useMemo, useState } from "react";
 import type { SortDescriptor } from "react-aria-components";
 
@@ -32,6 +32,7 @@ import { Label } from "#/components/ui/label";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -262,11 +263,13 @@ function UsersPage() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {PAGE_SIZES.map((size) => (
-                <SelectItem key={size} id={String(size)}>
-                  {String(size)}
-                </SelectItem>
-              ))}
+              <SelectGroup>
+                {PAGE_SIZES.map((size) => (
+                  <SelectItem key={size} id={String(size)}>
+                    {String(size)}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
             </SelectContent>
           </Select>
           <div className="flex gap-2">

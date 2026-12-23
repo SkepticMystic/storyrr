@@ -167,6 +167,11 @@
   }
   html {
     @apply font-sans;
+    /* Storyrr is dark only: without this the browser draws its own controls for a light
+       page (the rows' scrollbars came out white on a light system theme). */
+    color-scheme: dark;
+    /* Inherited: every scrollbar is a quiet thumb with no track. */
+    scrollbar-color: color-mix(in oklab, var(--foreground) 22%, transparent) transparent;
   }
   body {
     @apply bg-background text-foreground antialiased;

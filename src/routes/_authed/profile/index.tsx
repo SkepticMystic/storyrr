@@ -1,6 +1,6 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { ArrowRightCircleIcon, SettingsIcon } from "lucide-react";
+import { ArrowRightCircleIcon, SettingsIcon } from "#/components/icons";
 
 import { MediaRow, MediaRowItem } from "#/components/media/media-row";
 import { ProfileHeader } from "#/components/profile/profile-header";
@@ -68,7 +68,7 @@ function ProfilePage() {
             alt=""
             className="size-full scale-110 object-cover opacity-30 blur-md"
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-background/40 to-background" />
+          <div className="absolute inset-0 bg-linear-to-b from-background/40 to-background" />
         </div>
       ) : null}
       <ProfileHeader

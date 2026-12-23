@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import { useForm } from "@tanstack/react-form";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import type * as v from "valibot";
@@ -59,6 +60,8 @@ function applyLocale(choice: LocaleChoice) {
 }
 
 /** General tab: the caller's own account, or (admins) another user's. */
+const subscribeToNothing = () => () => {};
+
 export function GeneralSettings({ userId }: { userId?: string }) {
   const { data: account } = useSuspenseQuery(accountQuery(userId));
   const queryClient = useQueryClient();
@@ -99,8 +102,14 @@ export function GeneralSettings({ userId }: { userId?: string }) {
         }));
     },
   });
-  const browserLocale =
-    typeof navigator === "undefined" ? null : (extractLocaleFromNavigator() ?? baseLocale);
+  // Read once the page is in the browser: the server can't know it, and Node has a
+  // `navigator` of its own ("en-US"), which made a French browser's page render
+  // "Default (English)" first and fail hydration.
+  const browserLocale = useSyncExternalStore(
+    subscribeToNothing,
+    () => extractLocaleFromNavigator() ?? baseLocale,
+    () => null,
+  );
 
   return (
     <SettingsSection title={m.settings_general_title()}>

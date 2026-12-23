@@ -6,7 +6,7 @@ import { SwitchField } from "#/components/form/switch-field";
 import { FormError } from "#/components/form/form-error";
 import { InfiniteScrollTrigger } from "#/components/media/infinite-scroll-trigger";
 import { MediaCard } from "#/components/media/media-card";
-import { Skeleton } from "#/components/ui/skeleton";
+import { PosterGridSkeleton } from "#/components/media/media-skeleton";
 import { isSearchableType, type SearchableType } from "#/lib/media-types";
 import { trendingPagesQuery } from "#/lib/queries/media";
 import { serviceErrorMessage } from "#/lib/service-errors";
@@ -66,7 +66,12 @@ function BrowseList({ type }: { type: SearchableType }) {
           onChange={(value) => void navigate({ search: (s) => ({ ...s, acceptedOnly: value }) })}
         />
       </div>
-      {pages.isPending ? <Skeleton className="h-64 w-full" /> : null}
+      {pages.isPending ? (
+        <PosterGridSkeleton
+          type={type}
+          className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
+        />
+      ) : null}
       {first && !first.ok ? (
         <FormError
           message={serviceErrorMessage(type === "ebook" ? "hardcover" : "audible", first.error)}

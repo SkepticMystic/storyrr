@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { CheckCircleIcon, Settings2Icon, Trash2Icon } from "lucide-react";
+import { CheckCircleIcon, Settings2Icon, Trash2Icon } from "#/components/icons";
 import { useState } from "react";
 
 import { FormError } from "#/components/form/form-error";
@@ -151,7 +151,10 @@ function ManagePanel({
                 <div className="flex flex-col gap-1">
                   <Button isDisabled={mark.isPending} onPress={() => mark.mutate()}>
                     {mark.isPending ? (
-                      <Spinner data-icon="inline-start" />
+                      <Spinner
+                        data-icon="inline-start"
+                        idle={<CheckCircleIcon data-icon="inline-start" />}
+                      />
                     ) : (
                       <CheckCircleIcon data-icon="inline-start" />
                     )}

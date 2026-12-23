@@ -1,7 +1,6 @@
-import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
-import { FlaskConicalIcon } from "lucide-react";
+import { FlaskConicalIcon } from "#/components/icons";
 
 import { AudibleRegionForm } from "#/components/settings/audible-region-form";
 import { HardcoverForm } from "#/components/settings/hardcover-form";
@@ -10,8 +9,7 @@ import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { Spinner } from "#/components/ui/spinner";
-import { testMetadataProviders } from "#/functions/settings.functions";
-import { serviceSettingsQuery } from "#/lib/queries/settings";
+import { metadataStatusQuery, serviceSettingsQuery } from "#/lib/queries/settings";
 import type { ExternalService } from "#/lib/schemas/settings";
 import { serviceErrorMessage } from "#/lib/service-errors";
 import { m } from "#/paraglide/messages.js";
@@ -29,16 +27,26 @@ function ProviderStatus({
   service,
   status,
   configured,
+  testing,
 }: {
   name: string;
   service: ExternalService;
   status: Status | null | undefined;
   configured: boolean;
+  /** The first test of this visit is running: nothing to show yet. */
+  testing: boolean;
 }) {
   let badge: React.ReactNode = <Badge variant="outline">{m.metadata_untested()}</Badge>;
   if (!configured) badge = <Badge variant="outline">{m.metadata_not_set_up()}</Badge>;
   else if (status?.ok) badge = <Badge>{m.metadata_working()}</Badge>;
   else if (status) badge = <Badge variant="destructive">{m.metadata_failing()}</Badge>;
+  else if (testing)
+    badge = (
+      <Badge variant="outline">
+        <Spinner data-icon="inline-start" />
+        {m.metadata_testing()}
+      </Badge>
+    );
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-3 text-sm">
@@ -54,8 +62,8 @@ function ProviderStatus({
 
 function MetadataPage() {
   const { data } = useSuspenseQuery(serviceSettingsQuery());
-  const testFn = useServerFn(testMetadataProviders);
-  const test = useMutation({ mutationFn: () => testFn() });
+  // Tested on arrival, not only on the button: the status read "Not tested" on every visit.
+  const test = useQuery(metadataStatusQuery());
 
   return (
     <div className="flex flex-col gap-12">
@@ -63,9 +71,16 @@ function MetadataPage() {
         title={m.metadata_providers_title()}
         description={m.metadata_providers_description()}
         actions={
-          <Button variant="outline" isDisabled={test.isPending} onPress={() => test.mutate()}>
-            {test.isPending ? (
-              <Spinner data-icon="inline-start" />
+          <Button
+            variant="outline"
+            isDisabled={test.isFetching}
+            onPress={() => void test.refetch()}
+          >
+            {test.isFetching ? (
+              <Spinner
+                data-icon="inline-start"
+                idle={<FlaskConicalIcon data-icon="inline-start" />}
+              />
             ) : (
               <FlaskConicalIcon data-icon="inline-start" />
             )}
@@ -83,12 +98,14 @@ function MetadataPage() {
               service="audible"
               status={test.data?.audible}
               configured
+              testing={test.isPending}
             />
             <ProviderStatus
               name={m.service_hardcover()}
               service="hardcover"
               status={test.data?.hardcover}
               configured={data.hardcover.hasToken}
+              testing={test.isPending}
             />
           </CardContent>
         </Card>

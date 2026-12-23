@@ -6,7 +6,7 @@ import {
   FilterIcon,
   InboxIcon,
   LibraryIcon,
-} from "lucide-react";
+} from "#/components/icons";
 import type { Key } from "react-aria-components";
 
 import { RequestRow } from "#/components/requests/request-row";
@@ -21,6 +21,7 @@ import {
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -34,6 +35,7 @@ import {
   type RequestFilter,
   type RequestSort,
 } from "#/lib/requests";
+import { cn } from "#/lib/utils";
 import { m } from "#/paraglide/messages.js";
 
 const filterLabels: Record<RequestFilter, () => string> = {
@@ -79,7 +81,9 @@ export function RequestList({
       {/* One line of controls, like Seerr: whose requests on the left, then format, status and sort. */}
       <div className="flex flex-wrap items-center gap-2">
         {toolbar}
-        <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+        {/* Phones: two per line at equal widths, instead of three ragged lines pushing the
+            first request down. */}
+        <div className="grid w-full grid-cols-2 gap-2 sm:ml-auto sm:flex sm:w-auto sm:flex-wrap sm:items-center">
           <IconSelect
             label={m.requests_format_label()}
             icon={<LibraryIcon />}
@@ -100,23 +104,26 @@ export function RequestList({
               if (filter) onChange({ filter });
             }}
           />
-          <IconSelect
-            label={m.requests_sort_label()}
-            icon={<ArrowDownWideNarrowIcon />}
-            options={REQUEST_SORTS.map((s) => ({ id: s, label: sortLabels[s]() }))}
-            value={sort}
-            onChange={(value) => onChange({ sort: REQUEST_SORTS.find((s) => s === value) })}
-          />
-          {sort === "status" ? null : (
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label={order === "desc" ? m.requests_order_desc() : m.requests_order_asc()}
-              onPress={() => onChange({ order: order === "desc" ? "asc" : "desc" })}
-            >
-              {order === "desc" ? <ArrowDownIcon /> : <ArrowUpIcon />}
-            </Button>
-          )}
+          <div className="col-span-2 flex gap-2 sm:contents">
+            <IconSelect
+              label={m.requests_sort_label()}
+              className="min-w-0 flex-1 sm:flex-none"
+              icon={<ArrowDownWideNarrowIcon />}
+              options={REQUEST_SORTS.map((s) => ({ id: s, label: sortLabels[s]() }))}
+              value={sort}
+              onChange={(value) => onChange({ sort: REQUEST_SORTS.find((s) => s === value) })}
+            />
+            {sort === "status" ? null : (
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label={order === "desc" ? m.requests_order_desc() : m.requests_order_asc()}
+                onPress={() => onChange({ order: order === "desc" ? "asc" : "desc" })}
+              >
+                {order === "desc" ? <ArrowDownIcon /> : <ArrowUpIcon />}
+              </Button>
+            )}
+          </div>
         </div>
       </div>
       {requests.length === 0 ? (
@@ -147,9 +154,11 @@ function IconSelect({
   options,
   value,
   onChange,
+  className,
 }: {
   label: string;
   icon: React.ReactNode;
+  className?: string;
   options: readonly { id: string; label: string }[];
   value: string;
   onChange: (value: string) => void;
@@ -157,21 +166,25 @@ function IconSelect({
   return (
     <Select
       aria-label={label}
+      // The kit's select is as wide as its text: here it fills its cell on phones.
+      className={cn("w-full sm:w-fit", className)}
       value={value}
       onChange={(key: Key | null) => {
         if (key !== null) onChange(String(key));
       }}
     >
-      <SelectTrigger className="min-w-44">
+      <SelectTrigger className="w-full sm:w-auto sm:min-w-44">
         {icon}
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {options.map((option) => (
-          <SelectItem key={option.id} id={option.id}>
-            {option.label}
-          </SelectItem>
-        ))}
+        <SelectGroup>
+          {options.map((option) => (
+            <SelectItem key={option.id} id={option.id}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectGroup>
       </SelectContent>
     </Select>
   );
