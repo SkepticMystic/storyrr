@@ -1,7 +1,7 @@
 import { useForm } from "@tanstack/react-form";
 import { Link, useRouteContext } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon } from "#/components/icons";
 import { useState } from "react";
 
 import { FormError } from "#/components/form/form-error";
@@ -82,7 +82,7 @@ export function RequestRow({ request }: { request: RequestListItem }) {
       ) : null}
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-card via-card/90 to-card/60"
+        className="pointer-events-none absolute inset-0 bg-linear-to-r from-card via-card/90 to-card/60"
       />
       {/* One request per line: the title, its details, then its actions. Stacked on phones. */}
       <div className="relative grid gap-4 px-4 py-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)_13rem] lg:items-center">

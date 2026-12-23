@@ -20,10 +20,11 @@ export function SeriesCard({
   const { user } = useRouteContext({ from: "/_authed" });
   const refused = series.availability === "none" && series.accepted === false;
   let action: React.ReactNode;
+  let request: React.ReactNode = null;
   if (refused && acceptedLanguages)
     action = <LanguageNotice acceptedLanguages={acceptedLanguages} />;
-  else if (series.availability === "none" && !refused && can(user, `request_${type}`))
-    action = (
+  else if (series.availability === "none" && !refused && can(user, `request_${type}`)) {
+    request = (
       <RequestSeriesDialog
         type={type}
         seriesId={series.id}
@@ -32,6 +33,8 @@ export function SeriesCard({
         className="w-full"
       />
     );
+    action = request;
+  }
   return (
     <MediaPoster
       type={type}
@@ -45,6 +48,7 @@ export function SeriesCard({
       refused={refused}
       series={{ booksCount: series.booksCount }}
       action={action}
+      touchAction={request}
     />
   );
 }

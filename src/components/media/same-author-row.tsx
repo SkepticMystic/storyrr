@@ -1,11 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowRightIcon } from "lucide-react";
+import { ArrowRightIcon } from "#/components/icons";
 
 import { MediaCard } from "#/components/media/media-card";
 import { MediaRow, MediaRowItem } from "#/components/media/media-row";
 import { SeriesCard } from "#/components/media/series-card";
-import { Skeleton } from "#/components/ui/skeleton";
+import { PosterRowSkeleton } from "#/components/media/media-skeleton";
 import type { SearchableType } from "#/lib/media-types";
 import { authorQuery } from "#/lib/queries/media";
 import { groupBySeries } from "#/lib/series";
@@ -29,11 +29,7 @@ export function SameAuthorRow({
   if (works.isPending) {
     return (
       <MediaRow title={m.series_same_author({ author: author.name })}>
-        {Array.from({ length: 6 }, (_, i) => (
-          <MediaRowItem key={i}>
-            <Skeleton className="aspect-[2/3] w-full" />
-          </MediaRowItem>
-        ))}
+        <PosterRowSkeleton type={type} />
       </MediaRow>
     );
   }

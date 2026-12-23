@@ -1,12 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { ArrowRightIcon } from "lucide-react";
+import { ArrowRightIcon } from "#/components/icons";
 
 import { MediaPoster } from "#/components/media/media-poster";
-import { MediaRow, MediaRowItem } from "#/components/media/media-row";
+import { LoadError } from "#/components/load-error";
+import { MediaRow, MediaRowItem, rowLinkClass } from "#/components/media/media-row";
 import { RequestCard } from "#/components/requests/request-card";
 import { FilteredRow, GenreRow, TrendingRow, UpcomingRow } from "#/components/media/trending-row";
-import { Skeleton } from "#/components/ui/skeleton";
+import {
+  GenreRowSkeleton,
+  MediaRowSkeleton,
+  PosterRowSkeleton,
+  RequestRowSkeleton,
+} from "#/components/media/media-skeleton";
 import { discoverLayoutQuery } from "#/lib/queries/media";
 import { discoverRequestsQuery } from "#/lib/queries/requests";
 import { m } from "#/paraglide/messages.js";
@@ -20,15 +26,32 @@ export const Route = createFileRoute("/_authed/")({
 function DiscoverPage() {
   const requests = useQuery(discoverRequestsQuery());
   const layout = useQuery(discoverLayoutQuery());
-  const skeletons = Array.from({ length: 4 }, (_, i) => (
-    <MediaRowItem key={i}>
-      <Skeleton className="aspect-[2/3] w-full" />
-    </MediaRowItem>
-  ));
-
   return (
     <div className="flex flex-col gap-10">
       <h1 className="sr-only">{m.nav_discover()}</h1>
+
+      {/* The rows come from the saved layout: until it answers, their shape; if it
+          doesn't, why and a way to ask again (never an empty page). */}
+      {layout.isPending ? (
+        <>
+          <MediaRowSkeleton>
+            <PosterRowSkeleton type="audiobook" />
+          </MediaRowSkeleton>
+          <MediaRowSkeleton>
+            <GenreRowSkeleton />
+          </MediaRowSkeleton>
+          <MediaRowSkeleton>
+            <PosterRowSkeleton type="ebook" />
+          </MediaRowSkeleton>
+        </>
+      ) : null}
+      {layout.isError ? (
+        <LoadError
+          error={layout.error}
+          onRetry={() => void layout.refetch()}
+          isRetrying={layout.isFetching}
+        />
+      ) : null}
 
       {layout.data
         ?.filter((row) => row.enabled)
@@ -50,16 +73,13 @@ function DiscoverPage() {
                   key={row.id}
                   title={m.discover_recent_requests()}
                   action={
-                    <Link
-                      to="/requests"
-                      className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-                    >
+                    <Link to="/requests" className={rowLinkClass}>
                       {m.discover_see_all()}
                       <ArrowRightIcon className="size-4" aria-hidden />
                     </Link>
                   }
                 >
-                  {requests.isPending ? skeletons : null}
+                  {requests.isPending ? <RequestRowSkeleton /> : null}
                   {requests.data?.recentRequests.length === 0 ? (
                     <li className="text-sm text-muted-foreground">{m.discover_empty_requests()}</li>
                   ) : null}

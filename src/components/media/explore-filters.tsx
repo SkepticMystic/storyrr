@@ -1,15 +1,29 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDownWideNarrowIcon } from "lucide-react";
+import { ArrowDownWideNarrowIcon } from "#/components/icons";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Key } from "react-aria-components";
 
 import { SwitchField } from "#/components/form/switch-field";
+import {
+  Combobox,
+  ComboboxChip,
+  ComboboxChipList,
+  ComboboxChips,
+  ComboboxChipsInput,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+  useComboboxAnchor,
+} from "#/components/ui/combobox";
 import { Field, FieldGroup, FieldLabel } from "#/components/ui/field";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -64,11 +78,13 @@ export function SortSelect({ label, ...explore }: Explore & { label?: boolean })
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {sorts.map((sort) => (
-          <SelectItem key={sort} id={sort}>
-            {sortLabels[sort]()}
-          </SelectItem>
-        ))}
+        <SelectGroup>
+          {sorts.map((sort) => (
+            <SelectItem key={sort} id={sort}>
+              {sortLabels[sort]()}
+            </SelectItem>
+          ))}
+        </SelectGroup>
       </SelectContent>
     </Select>
   );
@@ -83,27 +99,78 @@ export function ExploreFilterFields(explore: Explore) {
       ) : (
         <BookFilterFields filters={explore.filters} onChange={explore.onChange} />
       )}
-      <FieldGroup>
-        <SwitchField
-          label={m.browse_hide_owned()}
-          isSelected={explore.filters.hideOwned ?? false}
-          onChange={(value) =>
-            explore.type === "audiobook"
-              ? explore.onChange({ ...explore.filters, hideOwned: value || undefined })
-              : explore.onChange({ ...explore.filters, hideOwned: value || undefined })
-          }
-        />
-        <SwitchField
-          label={m.browse_accepted_only()}
-          isSelected={explore.filters.acceptedOnly ?? false}
-          onChange={(value) =>
-            explore.type === "audiobook"
-              ? explore.onChange({ ...explore.filters, acceptedOnly: value || undefined })
-              : explore.onChange({ ...explore.filters, acceptedOnly: value || undefined })
-          }
-        />
-      </FieldGroup>
+      <StatusSwitches {...explore} />
     </>
+  );
+}
+
+/** How long a switch takes to slide (its transition, plus a frame). */
+const SWITCH_SETTLE_MS = 220;
+
+const STATUS_FILTERS = ["hideOwned", "acceptedOnly"] as const;
+type StatusFilter = (typeof STATUS_FILTERS)[number];
+
+/**
+ * The two status switches. A switch answers at once from its own state and the filter is
+ * applied once it has slid: applying it redraws the whole grid, which React does in one
+ * blocking pass (140 to 430 ms for 200 cards in development), and the switch used to
+ * stand still for that long, then jump.
+ */
+function StatusSwitches(explore: Explore) {
+  const { filters } = explore;
+  const [pending, setPending] = useState<Partial<Record<StatusFilter, boolean>>>({});
+  // The URL caught up with a switch: that change is done. One it hasn't caught up with
+  // stays pending (another filter changed meanwhile) and is applied on top.
+  const [applied, setApplied] = useState(filters);
+  if (applied !== filters) {
+    setApplied(filters);
+    setPending(
+      Object.fromEntries(
+        STATUS_FILTERS.flatMap((name) =>
+          pending[name] !== undefined && pending[name] !== (filters[name] ?? false)
+            ? [[name, pending[name]]]
+            : [],
+        ),
+      ),
+    );
+  }
+  const latest = useRef({ explore, pending });
+  useEffect(() => {
+    latest.current = { explore, pending };
+  });
+  const apply = () => {
+    const { explore: now, pending: waiting } = latest.current;
+    if (Object.keys(waiting).length === 0) return;
+    const next = {
+      hideOwned: (waiting.hideOwned ?? now.filters.hideOwned) || undefined,
+      acceptedOnly: (waiting.acceptedOnly ?? now.filters.acceptedOnly) || undefined,
+    };
+    if (now.type === "audiobook") now.onChange({ ...now.filters, ...next });
+    else now.onChange({ ...now.filters, ...next });
+  };
+  const applyRef = useRef(apply);
+  useEffect(() => {
+    applyRef.current = apply;
+  });
+  useEffect(() => {
+    if (Object.keys(pending).length === 0) return undefined;
+    const timer = setTimeout(() => applyRef.current(), SWITCH_SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [pending]);
+  // The panel closed before a switch had slid: its change still counts.
+  useEffect(() => () => applyRef.current(), []);
+  const field = (name: StatusFilter, label: string) => (
+    <SwitchField
+      label={label}
+      isSelected={pending[name] ?? filters[name] ?? false}
+      onChange={(value) => setPending({ ...pending, [name]: value })}
+    />
+  );
+  return (
+    <FieldGroup>
+      {field("hideOwned", m.browse_hide_owned())}
+      {field("acceptedOnly", m.browse_accepted_only())}
+    </FieldGroup>
   );
 }
 
@@ -161,27 +228,23 @@ function AudiobookFilterFields({
   const genres = useQuery(genreOptionsQuery("audiobook"));
   return (
     <>
-      <Select
+      {/* Audible lists hundreds of genres: typing narrows them. */}
+      <Combobox
+        defaultItems={genres.data ?? []}
         value={filters.genre ?? null}
-        placeholder={m.explore_genre_any()}
         onChange={(key: Key | null) =>
-          onChange({ ...filters, genre: key === null || key === "any" ? undefined : String(key) })
+          onChange({ ...filters, genre: key === null ? undefined : String(key) })
         }
+        menuTrigger="focus"
+        allowsEmptyCollection
         className="flex w-full flex-col gap-2"
       >
         <Label className="font-heading">{m.explore_genre()}</Label>
-        <SelectTrigger className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem id="any">{m.explore_genre_any()}</SelectItem>
-          {(genres.data ?? []).map((genre) => (
-            <SelectItem key={genre.id} id={genre.id}>
-              {genre.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        <ComboboxInput placeholder={m.explore_genre_any()} showClear className="w-full" />
+        <ComboboxContent>
+          <GenreList />
+        </ComboboxContent>
+      </Combobox>
       <TextFilter
         label={m.explore_author()}
         value={filters.author}
@@ -198,6 +261,19 @@ function AudiobookFilterFields({
         onChange={(publisher) => onChange({ ...filters, publisher })}
       />
     </>
+  );
+}
+
+type Genre = { id: string; name: string };
+
+/** The genres matching what was typed, in a genre combobox. */
+function GenreList() {
+  return (
+    <ComboboxList<Genre>
+      renderEmptyState={() => <ComboboxEmpty>{m.explore_genre_none()}</ComboboxEmpty>}
+    >
+      {(genre) => <ComboboxItem id={genre.id}>{genre.name}</ComboboxItem>}
+    </ComboboxList>
   );
 }
 
@@ -254,6 +330,7 @@ function BookFilterFields({
   onChange: (f: BookFilters) => void;
 }) {
   const genres = useQuery(genreOptionsQuery("ebook"));
+  const genresAnchor = useComboboxAnchor();
   const [rating, setRating] = useState(filters.ratingMin ?? 0);
   const [shownRating, setShownRating] = useState(filters.ratingMin);
   if (shownRating !== filters.ratingMin) {
@@ -262,27 +339,34 @@ function BookFilterFields({
   }
   return (
     <>
-      <Select
+      <Combobox
         selectionMode="multiple"
+        defaultItems={genres.data ?? []}
         value={filters.genres ?? []}
-        placeholder={m.explore_genres_placeholder()}
         onChange={(keys: Key[]) =>
           onChange({ ...filters, genres: keys.length > 0 ? keys.map(String) : undefined })
         }
+        menuTrigger="focus"
+        allowsEmptyCollection
         className="flex w-full flex-col gap-2"
       >
         <Label className="font-heading">{m.explore_genres()}</Label>
-        <SelectTrigger className="w-full">
-          <SelectValue className="truncate" />
-        </SelectTrigger>
-        <SelectContent>
-          {(genres.data ?? []).map((genre) => (
-            <SelectItem key={genre.id} id={genre.id}>
-              {genre.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        <ComboboxChips ref={genresAnchor}>
+          <ComboboxChipList<Genre> aria-label={m.explore_genres()}>
+            {(genre) => (
+              <ComboboxChip id={genre.id} textValue={genre.name}>
+                {genre.name}
+              </ComboboxChip>
+            )}
+          </ComboboxChipList>
+          <ComboboxChipsInput
+            placeholder={filters.genres?.length ? undefined : m.explore_genres_placeholder()}
+          />
+        </ComboboxChips>
+        <ComboboxContent anchor={genresAnchor}>
+          <GenreList />
+        </ComboboxContent>
+      </Combobox>
       <Select
         value={filters.language ?? "any"}
         onChange={(key: Key | null) => {
@@ -296,12 +380,14 @@ function BookFilterFields({
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem id="any">{m.explore_language_any()}</SelectItem>
-          {EXPLORE_LANGUAGES.map((code) => (
-            <SelectItem key={code} id={code}>
-              {languageName(code)}
-            </SelectItem>
-          ))}
+          <SelectGroup>
+            <SelectItem id="any">{m.explore_language_any()}</SelectItem>
+            {EXPLORE_LANGUAGES.map((code) => (
+              <SelectItem key={code} id={code}>
+                {languageName(code)}
+              </SelectItem>
+            ))}
+          </SelectGroup>
         </SelectContent>
       </Select>
       <RangeFilter

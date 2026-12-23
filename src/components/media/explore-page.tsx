@@ -1,5 +1,6 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { FilterIcon } from "lucide-react";
+import { FilterIcon } from "#/components/icons";
+import { memo, useDeferredValue, useMemo } from "react";
 
 import { FormError } from "#/components/form/form-error";
 import { ExploreFilterFields, SortSelect, type Explore } from "#/components/media/explore-filters";
@@ -14,32 +15,31 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "#/components/ui/sheet";
-import { Skeleton } from "#/components/ui/skeleton";
+import { PosterGridSkeleton } from "#/components/media/media-skeleton";
 import { applyStatusFilters, audiobookFilterCount, bookFilterCount } from "#/lib/explore";
 import { exploreQuery } from "#/lib/queries/media";
 import { serviceErrorMessage } from "#/lib/service-errors";
+import { cn } from "#/lib/utils";
 import { m } from "#/paraglide/messages.js";
+
+/** What the grid shows: the format and its filters, without the page's handlers. */
+type Shown =
+  | { type: "audiobook"; filters: Extract<Explore, { type: "audiobook" }>["filters"] }
+  | { type: "ebook"; filters: Extract<Explore, { type: "ebook" }>["filters"] };
 
 /**
  * Seerr's Movies / Series page for books: the catalog as a grid that loads while
  * scrolling, a sort and a Filters panel. Filters live in the URL (shareable).
  */
 export function ExplorePage({ title, ...explore }: Explore & { title: string }) {
-  const pages = useInfiniteQuery(
-    explore.type === "audiobook"
-      ? exploreQuery({ type: "audiobook", filters: explore.filters })
-      : exploreQuery({ type: "ebook", filters: explore.filters }),
+  const { type, filters } = explore;
+  // The grid follows the filters one step behind, dimmed meanwhile: the header and the
+  // Filters panel render without waiting for a few hundred cards.
+  const live = useMemo<Shown>(
+    () => (type === "audiobook" ? { type, filters } : { type, filters }),
+    [type, filters],
   );
-  const first = pages.data?.pages[0];
-  const seen = new Set<string>();
-  const items = applyStatusFilters(
-    (pages.data?.pages ?? [])
-      .flatMap((page) => (page.ok ? page.results : []))
-      // Pages can overlap when the ranking moves: one card per title.
-      .filter((item) => !seen.has(item.externalId) && seen.add(item.externalId)),
-    explore.filters,
-  );
-  const acceptedLanguages = first?.ok ? first.acceptedLanguages : null;
+  const shown = useDeferredValue(live);
 
   return (
     <div className="flex flex-col gap-6">
@@ -50,11 +50,48 @@ export function ExplorePage({ title, ...explore }: Explore & { title: string }) 
           <FiltersSheet {...explore} />
         </div>
       </div>
-      {pages.isPending ? <Skeleton className="h-64 w-full" /> : null}
+      <div
+        className={cn(
+          "flex flex-col gap-6 transition-opacity duration-150 motion-reduce:transition-none",
+          shown !== live && "opacity-60",
+        )}
+      >
+        <ExploreResults shown={shown} />
+      </div>
+    </div>
+  );
+}
+
+/** The grid for a set of filters. Memoized: the page re-renders on every filter change. */
+const ExploreResults = memo(function ExploreResults({ shown }: { shown: Shown }) {
+  const pages = useInfiniteQuery(
+    shown.type === "audiobook"
+      ? exploreQuery({ type: "audiobook", filters: shown.filters })
+      : exploreQuery({ type: "ebook", filters: shown.filters }),
+  );
+  const first = pages.data?.pages[0];
+  const seen = new Set<string>();
+  const items = applyStatusFilters(
+    (pages.data?.pages ?? [])
+      .flatMap((page) => (page.ok ? page.results : []))
+      // Pages can overlap when the ranking moves: one card per title.
+      .filter((item) => !seen.has(item.externalId) && seen.add(item.externalId)),
+    shown.filters,
+  );
+  const acceptedLanguages = first?.ok ? first.acceptedLanguages : null;
+
+  return (
+    <>
+      {pages.isPending ? (
+        <PosterGridSkeleton
+          type={shown.type}
+          className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8"
+        />
+      ) : null}
       {first && !first.ok ? (
         <FormError
           message={serviceErrorMessage(
-            explore.type === "ebook" ? "hardcover" : "audible",
+            shown.type === "ebook" ? "hardcover" : "audible",
             first.error,
           )}
         />
@@ -65,7 +102,7 @@ export function ExplorePage({ title, ...explore }: Explore & { title: string }) 
       <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8">
         {items.map((item) => (
           <li key={item.externalId}>
-            <MediaCard type={explore.type} item={item} acceptedLanguages={acceptedLanguages} />
+            <MediaCard type={shown.type} item={item} acceptedLanguages={acceptedLanguages} />
           </li>
         ))}
       </ul>
@@ -74,9 +111,9 @@ export function ExplorePage({ title, ...explore }: Explore & { title: string }) 
         isFetchingNextPage={pages.isFetchingNextPage}
         fetchNextPage={pages.fetchNextPage}
       />
-    </div>
+    </>
   );
-}
+});
 
 function FiltersSheet(explore: Explore) {
   const count =

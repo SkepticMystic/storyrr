@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { RefreshCwIcon } from "lucide-react";
+import { RefreshCwIcon } from "#/components/icons";
 import { toast } from "sonner";
 
 import { FormError } from "#/components/form/form-error";
@@ -110,7 +110,7 @@ function Libraries({ service, description }: { service: LibraryService; descript
       <div className="flex flex-wrap items-center gap-4">
         <Button variant="outline" isDisabled={sync.isPending} onPress={() => sync.mutate()}>
           {sync.isPending ? (
-            <Spinner data-icon="inline-start" />
+            <Spinner data-icon="inline-start" idle={<RefreshCwIcon data-icon="inline-start" />} />
           ) : (
             <RefreshCwIcon data-icon="inline-start" />
           )}

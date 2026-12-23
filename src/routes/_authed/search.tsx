@@ -1,8 +1,9 @@
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ArrowRightIcon, SearchIcon } from "lucide-react";
+import { ArrowRightIcon, SearchIcon } from "#/components/icons";
 import type { Key } from "react-aria-components";
 import * as v from "valibot";
 
+import { rowLinkClass } from "#/components/media/media-row";
 import { SearchResults, sectionTitles, useSearchEntries } from "#/components/media/search-results";
 import {
   Empty,
@@ -70,31 +71,50 @@ function SearchPage() {
         ))}
       </ToggleGroup>
       {tab === "all" ? (
-        // Both formats at a glance: one row each, its full grid one click away.
-        <div className="flex flex-col gap-8">
-          {SEARCHABLE_TYPES.map((type) => (
-            <SearchResults
-              key={type}
-              type={type}
-              query={query}
-              layout="row"
-              action={
-                <Link
-                  to="/search"
-                  search={{ q, tab: type }}
-                  replace
-                  className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-                >
-                  {m.discover_see_all()}
-                  <ArrowRightIcon className="size-4" aria-hidden />
-                </Link>
-              }
-            />
-          ))}
-        </div>
+        <AllResults q={q} query={query} />
       ) : (
         <SearchResults type={tab} query={query} layout="grid" />
       )}
+    </div>
+  );
+}
+
+/** Both formats at a glance: one row each, its full grid one click away. */
+function AllResults({ q, query }: { q: string; query: string }) {
+  const audiobooks = useSearchEntries("audiobook", query);
+  const ebooks = useSearchEntries("ebook", query);
+  // Nothing in either catalog: say it once, not once per empty row.
+  const nothing = [audiobooks, ebooks].every(
+    ({ search, entries }) => search.data?.ok === true && entries.length === 0,
+  );
+  if (nothing) {
+    return (
+      <Empty>
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <SearchIcon />
+          </EmptyMedia>
+          <EmptyTitle>{m.search_no_results({ query })}</EmptyTitle>
+        </EmptyHeader>
+      </Empty>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-8">
+      {SEARCHABLE_TYPES.map((type) => (
+        <SearchResults
+          key={type}
+          type={type}
+          query={query}
+          layout="row"
+          action={
+            <Link to="/search" search={{ q, tab: type }} replace className={rowLinkClass}>
+              {m.discover_see_all()}
+              <ArrowRightIcon className="size-4" aria-hidden />
+            </Link>
+          }
+        />
+      ))}
     </div>
   );
 }

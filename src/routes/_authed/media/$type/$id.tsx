@@ -77,7 +77,10 @@ function MediaPage() {
   const [refusedSeries] = item.series;
 
   const requestable =
-    availability === "none" && !(accepted === false && acceptedLanguages) && data.canRequest;
+    availability === "none" &&
+    !(accepted === false && acceptedLanguages) &&
+    data.canRequest &&
+    !item.unannounced;
 
   return (
     <article className="flex flex-col gap-8">
@@ -90,7 +93,7 @@ function MediaPage() {
             className="absolute inset-0 -z-10 size-full scale-110 object-cover opacity-40 blur-2xl"
           />
         ) : null}
-        <div className="absolute inset-0 -z-10 bg-gradient-to-t from-background via-background/80 to-background/40" />
+        <div className="absolute inset-0 -z-10 bg-linear-to-t from-background via-background/80 to-background/40" />
         <div className="flex flex-col gap-6 p-6 lg:flex-row lg:items-end">
           <div className="flex min-w-0 flex-1 flex-col items-center gap-6 text-center sm:flex-row sm:items-end sm:text-left">
             <Cover
@@ -132,34 +135,46 @@ function MediaPage() {
               ) : item.authors.length > 0 ? (
                 <p>{m.media_by({ authors: formatList(item.authors) })}</p>
               ) : null}
+              {/* A series with a page is a link in a sentence, like the author above: as a
+                  badge it read as a tag repeating the subtitle. Without a page it stays a badge. */}
+              {item.series.map((series) =>
+                series.id ? (
+                  <p
+                    key={series.name}
+                    className="flex flex-wrap justify-center gap-x-1 sm:justify-start"
+                  >
+                    <span>
+                      {series.position
+                        ? m.media_series_in({ position: series.position })
+                        : m.media_series_in_no_position()}
+                    </span>
+                    <Link
+                      to="/series/$type/$id"
+                      params={{ type, id: series.id }}
+                      className="font-medium hover:underline"
+                    >
+                      {series.name}
+                    </Link>
+                  </p>
+                ) : null,
+              )}
               {item.narrators.length > 0 ? (
                 <p className="text-muted-foreground">
                   {m.media_narrated_by({ narrators: formatList(item.narrators) })}
                 </p>
               ) : null}
               {item.rating ? <Rating rating={item.rating} type={type} /> : null}
-              {item.series.length > 0 ? (
+              {item.series.some((series) => !series.id) ? (
                 <div className="flex flex-wrap justify-center gap-1 sm:justify-start">
-                  {item.series.map((series) => {
-                    const label = series.position
-                      ? m.media_series({ name: series.name, position: series.position })
-                      : m.media_series_no_position({ name: series.name });
-                    return series.id ? (
-                      <Link
-                        key={series.name}
-                        to="/series/$type/$id"
-                        params={{ type, id: series.id }}
-                      >
-                        <Badge variant="secondary" className="hover:bg-secondary/70">
-                          {label}
-                        </Badge>
-                      </Link>
-                    ) : (
+                  {item.series.map((series) =>
+                    series.id ? null : (
                       <Badge key={series.name} variant="secondary">
-                        {label}
+                        {series.position
+                          ? m.media_series({ name: series.name, position: series.position })
+                          : m.media_series_no_position({ name: series.name })}
                       </Badge>
-                    );
-                  })}
+                    ),
+                  )}
                 </div>
               ) : null}
             </div>
@@ -168,6 +183,9 @@ function MediaPage() {
           <div className="flex shrink-0 flex-wrap items-center justify-center gap-2 lg:justify-end">
             {availability === "available" ? <OpenInLibrary type={type} id={id} /> : null}
             {requestable ? <RequestDialog item={{ ...item, type }} /> : null}
+            {item.unannounced ? (
+              <Badge variant="outline">{m.series_volume_unannounced()}</Badge>
+            ) : null}
             {availability === "available" && can(user, "create_issues") ? (
               <ReportIssueDialog type={type} externalId={item.externalId} title={item.title} />
             ) : null}
@@ -221,7 +239,9 @@ function MediaPage() {
           {item.description ? (
             <section className="flex flex-col gap-2">
               <h2 className="font-heading text-xl font-semibold">{m.series_summary()}</h2>
-              <p className="leading-relaxed whitespace-pre-line">{item.description}</p>
+              <p className="leading-relaxed wrap-anywhere whitespace-pre-line">
+                {item.description}
+              </p>
             </section>
           ) : null}
           <TagList type={type} tags={item.tags ?? []} />

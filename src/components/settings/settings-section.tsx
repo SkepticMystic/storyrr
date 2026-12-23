@@ -36,7 +36,7 @@ export function SettingsSection({
 /** Label column + control column, shared with the `layout="row"` form fields. */
 export const SETTINGS_ROW = "grid gap-2 md:grid-cols-[16rem_minmax(0,32rem)] md:gap-x-8";
 /** Puts content under the control column of a settings row. */
-export const SETTINGS_ROW_OFFSET = "md:ps-[18rem]";
+export const SETTINGS_ROW_OFFSET = "md:ps-72";
 
 /** One labelled setting whose control isn't a plain form field (switch, read-only value…). */
 export function SettingsRow({

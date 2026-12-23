@@ -1,4 +1,4 @@
-import { ExternalLinkIcon } from "lucide-react";
+import { ExternalLinkIcon } from "#/components/icons";
 
 import { LinkButton } from "#/components/ui/button";
 import { formatList } from "#/lib/format";
@@ -28,6 +28,8 @@ export function LanguageNotice({
           <LinkButton
             variant="outline"
             size="sm"
+            // Full width suits a thumb; on a wide page it would span the whole column.
+            className="sm:self-start"
             href={addEditionUrl}
             target="_blank"
             rel="noreferrer"

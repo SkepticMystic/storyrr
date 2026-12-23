@@ -21,6 +21,9 @@ const config = defineConfig({
     }),
     nitro({
       rollupConfig: { external: [/^@sentry\//] },
+      // The JavaScript and CSS are stored gzip- and Brotli-compressed next to the originals and
+      // served that way (a third of the bytes), with or without a reverse proxy in front.
+      compressPublicAssets: true,
       // Opens the database and starts the jobs at startup, not on the first request.
       plugins: ["./src/nitro/startup.ts"],
     }),

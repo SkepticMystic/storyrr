@@ -1,7 +1,7 @@
 import { useForm } from "@tanstack/react-form";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { LinkIcon, UnlinkIcon } from "lucide-react";
+import { LinkIcon, UnlinkIcon } from "#/components/icons";
 import { useState } from "react";
 import * as v from "valibot";
 
@@ -84,7 +84,7 @@ function UnlinkButton({ server }: { server: MediaServer }) {
       onPress={() => unlink.mutate()}
     >
       {unlink.isPending ? (
-        <Spinner data-icon="inline-start" />
+        <Spinner data-icon="inline-start" idle={<UnlinkIcon data-icon="inline-start" />} />
       ) : (
         <UnlinkIcon data-icon="inline-start" />
       )}

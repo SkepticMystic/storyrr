@@ -22,10 +22,13 @@ export function MediaCard({
   const { user } = useRouteContext({ from: "/_authed" });
   const refused = item.availability === "none" && item.accepted === false;
   let action: React.ReactNode;
+  let request: React.ReactNode = null;
   if (refused && acceptedLanguages)
     action = <LanguageNotice acceptedLanguages={acceptedLanguages} />;
-  else if (item.availability === "none" && !refused && can(user, `request_${type}`))
-    action = <RequestDialog item={{ ...item, type }} size="sm" className="w-full" />;
+  else if (item.availability === "none" && !refused && can(user, `request_${type}`)) {
+    request = <RequestDialog item={{ ...item, type }} size="sm" className="w-full" />;
+    action = request;
+  }
   return (
     <MediaPoster
       type={type}
@@ -33,6 +36,7 @@ export function MediaCard({
       availability={item.availability}
       refused={refused}
       action={action}
+      touchAction={request}
     />
   );
 }

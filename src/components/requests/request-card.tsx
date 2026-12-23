@@ -45,7 +45,7 @@ export function RequestCard({ request }: { request: RequestCardItem }) {
       ) : null}
       <div
         aria-hidden
-        className="absolute inset-0 bg-gradient-to-r from-card via-card/80 to-card/30"
+        className="absolute inset-0 bg-linear-to-r from-card via-card/80 to-card/30"
       />
       <div className="relative flex min-w-0 flex-1 flex-col gap-1">
         {year ? <span className="text-xs font-medium">{year}</span> : null}
