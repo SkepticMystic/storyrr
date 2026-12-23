@@ -1,18 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useRouterState } from "@tanstack/react-router";
-import {
-  BanIcon,
-  BookAudioIcon,
-  BookOpenIcon,
-  CircleArrowUpIcon,
-  CompassIcon,
-  HardDriveIcon,
-  InboxIcon,
-  SettingsIcon,
-  TriangleAlertIcon,
-  UsersIcon,
-  type LucideIcon,
-} from "lucide-react";
+import { CircleArrowUpIcon, HardDriveIcon } from "#/components/icons";
 
 import {
   Sidebar,
@@ -28,25 +16,13 @@ import {
   useSidebar,
 } from "#/components/ui/sidebar";
 import type { SessionUser } from "#/functions/auth.functions";
-import { can, type Permission } from "#/lib/permissions";
+import { NAV } from "#/components/layout/nav";
+import { can } from "#/lib/permissions";
 import { aboutQuery } from "#/lib/queries/about";
 import { pendingCountQuery } from "#/lib/queries/requests";
 import { cn } from "#/lib/utils";
 import { Logo } from "#/components/layout/logo";
 import { m } from "#/paraglide/messages.js";
-
-type NavItem = { href: string; label: () => string; icon: LucideIcon; permission?: Permission };
-
-const NAV: NavItem[] = [
-  { href: "/", label: m.nav_discover, icon: CompassIcon },
-  { href: "/books", label: m.nav_books, icon: BookOpenIcon },
-  { href: "/audiobooks", label: m.nav_audiobooks, icon: BookAudioIcon },
-  { href: "/requests", label: m.nav_requests, icon: InboxIcon },
-  { href: "/blocklist", label: m.nav_blocklist, icon: BanIcon, permission: "manage_blocklist" },
-  { href: "/issues", label: m.nav_issues, icon: TriangleAlertIcon },
-  { href: "/users", label: m.nav_users, icon: UsersIcon, permission: "manage_users" },
-  { href: "/settings", label: m.nav_settings, icon: SettingsIcon, permission: "manage_settings" },
-];
 
 const isActive = (pathname: string, href: string) =>
   href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
