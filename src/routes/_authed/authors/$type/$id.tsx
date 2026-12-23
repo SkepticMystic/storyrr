@@ -1,10 +1,14 @@
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import * as v from "valibot";
 
-import { CollectionError, CollectionPage } from "#/components/media/collection-page";
+import {
+  CollectionError,
+  CollectionPage,
+  CollectionSection,
+} from "#/components/media/collection-page";
 import { isSearchableType } from "#/lib/media-types";
-import { authorQuery } from "#/lib/queries/media";
+import { authorByNameQuery, authorQuery } from "#/lib/queries/media";
 import { serviceErrorMessage } from "#/lib/service-errors";
 import { m } from "#/paraglide/messages.js";
 
@@ -40,12 +44,17 @@ function AuthorContent({
   name: string;
 }) {
   const { data } = useSuspenseQuery(authorQuery(type, id, name));
+  // The same author in the other catalog, found by name (the two share no ID): it
+  // arrives after the page, and only shows when that catalog has a namesake with works.
+  const otherType = type === "ebook" ? "audiobook" : "ebook";
+  const other = useQuery(authorByNameQuery(otherType, data.ok ? data.name : ""));
   if (!data.ok)
     return (
       <CollectionError
         message={serviceErrorMessage(type === "ebook" ? "hardcover" : "audible", data.error)}
       />
     );
+  const found = other.data?.found ? other.data : null;
   return (
     <CollectionPage
       type={type}
@@ -55,6 +64,18 @@ function AuthorContent({
       imageUrl={data.imageUrl}
       items={data.results}
       acceptedLanguages={data.acceptedLanguages}
-    />
+      heading={found ? formatLabels[type]() : undefined}
+    >
+      {found ? (
+        <CollectionSection
+          type={otherType}
+          heading={formatLabels[otherType]()}
+          items={found.results}
+          acceptedLanguages={found.acceptedLanguages}
+        />
+      ) : null}
+    </CollectionPage>
   );
 }
+
+const formatLabels = { ebook: m.nav_books, audiobook: m.nav_audiobooks };
