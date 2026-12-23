@@ -1,4 +1,4 @@
-import { EyeIcon, EyeOffIcon } from "lucide-react";
+import { EyeIcon, EyeOffIcon } from "#/components/icons";
 import { useId, useState } from "react";
 
 import { SETTINGS_ROW } from "#/components/settings/settings-section";

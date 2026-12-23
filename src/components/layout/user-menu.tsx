@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
-import { InboxIcon, LogOutIcon, SettingsIcon, UserIcon } from "lucide-react";
+import { InboxIcon, LogOutIcon, SettingsIcon, UserIcon } from "#/components/icons";
 
 import { UserAvatar } from "#/components/layout/user-avatar";
 import { Button } from "#/components/ui/button";

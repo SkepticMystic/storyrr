@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { BookAudioIcon, BookOpenIcon, CompassIcon, InboxIcon, MenuIcon } from "lucide-react";
+import { BookAudioIcon, BookOpenIcon, CompassIcon, InboxIcon, MenuIcon } from "#/components/icons";
 
 import { useSidebar } from "#/components/ui/sidebar";
 import { cn } from "#/lib/utils";

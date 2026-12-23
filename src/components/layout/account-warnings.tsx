@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { TriangleAlertIcon } from "lucide-react";
+import { TriangleAlertIcon } from "#/components/icons";
 
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
 import type { SessionUser } from "#/functions/auth.functions";

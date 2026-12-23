@@ -1,6 +1,6 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { ExternalLinkIcon, FileTextIcon } from "lucide-react";
+import { ExternalLinkIcon, FileTextIcon } from "#/components/icons";
 
 import { SettingsRow, SettingsSection } from "#/components/settings/settings-section";
 import { Markdown } from "#/components/markdown";

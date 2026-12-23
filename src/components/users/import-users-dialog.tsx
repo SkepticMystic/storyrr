@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { DownloadIcon } from "lucide-react";
+import { DownloadIcon } from "#/components/icons";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 

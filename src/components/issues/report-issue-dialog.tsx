@@ -2,7 +2,7 @@ import { useForm } from "@tanstack/react-form";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { TriangleAlertIcon } from "lucide-react";
+import { TriangleAlertIcon } from "#/components/icons";
 import { useId, useState } from "react";
 
 import { FormError } from "#/components/form/form-error";

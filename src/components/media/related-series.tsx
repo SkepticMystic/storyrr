@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ChevronRightIcon, LanguagesIcon } from "lucide-react";
+import { ChevronRightIcon, LanguagesIcon } from "#/components/icons";
 
 import { Cover } from "#/components/media/cover";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";

@@ -4,7 +4,7 @@ import {
   composeRenderProps,
   type CheckboxProps,
 } from "react-aria-components";
-import { CheckIcon } from "lucide-react";
+import { CheckIcon } from "#/components/icons";
 
 function Checkbox({ className, children, ...props }: CheckboxProps) {
   return (

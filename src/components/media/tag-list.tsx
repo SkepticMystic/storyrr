@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { TagIcon } from "lucide-react";
+import { TagIcon } from "#/components/icons";
 
 import { Badge } from "#/components/ui/badge";
 import type { MediaTag } from "#/lib/media";
