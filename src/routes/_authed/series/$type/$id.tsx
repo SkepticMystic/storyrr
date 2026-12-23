@@ -53,6 +53,7 @@ function SeriesContent({
       items={data.results}
       collections={data.collections}
       tags={data.tags}
+      completed={data.completed}
       acceptedLanguages={data.acceptedLanguages}
       canRequest={canRequest}
     />

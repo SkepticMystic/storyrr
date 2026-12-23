@@ -5,6 +5,7 @@ import {
   groupBySeries,
   isCollectionPosition,
   seriesAvailability,
+  seriesProgress,
   seriesTags,
   type AnnotatedTitle,
 } from "./series";
@@ -151,5 +152,28 @@ describe("seriesRating", () => {
 
   it("is undefined when no volume was rated", () => {
     expect(seriesRating([{ rating: undefined }])).toBeUndefined();
+  });
+});
+
+describe("seriesProgress", () => {
+  const today = new Date("2026-12-23T12:00:00Z");
+  const out = { releaseDate: "2020-01-01" };
+
+  it("is ongoing while a volume is still to come, whatever the provider says", () => {
+    expect(seriesProgress(undefined, [out, { releaseDate: "2027-04-10" }], today)).toBe("ongoing");
+    expect(seriesProgress(true, [out, { unannounced: true }], today)).toBe("ongoing");
+    expect(seriesProgress(undefined, [out, { releaseDate: "2027" }], today)).toBe("ongoing");
+  });
+
+  it("follows the provider when every volume is out", () => {
+    expect(seriesProgress(true, [out], today)).toBe("completed");
+    expect(seriesProgress(false, [out], today)).toBe("ongoing");
+  });
+
+  it("says nothing when the provider doesn't", () => {
+    expect(seriesProgress(undefined, [out, {}], today)).toBeUndefined();
+    // A bare year counts once the year is past; out today is out.
+    expect(seriesProgress(undefined, [{ releaseDate: "2026" }], today)).toBeUndefined();
+    expect(seriesProgress(undefined, [{ releaseDate: "2026-12-23" }], today)).toBeUndefined();
   });
 });

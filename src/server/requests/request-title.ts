@@ -66,6 +66,8 @@ export async function requestTitle(
 
   const details = await mediaSources[format].getDetails(services, data.media.id);
   if (!details.ok) throw new RequestRefusedError(details.error.message, 500);
+  // A volume the catalog only holds a placeholder for ("Untitled", no date): nothing to find yet.
+  if (details.value.unannounced) throw new RequestRefusedError(m.request_unannounced(), 422);
   if (findBlock(db, details.value.source, details.value.externalId)) {
     throw new RequestRefusedError(m.request_blocked(), 409);
   }

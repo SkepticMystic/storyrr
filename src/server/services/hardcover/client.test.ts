@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { fakeFetch, json, jsonBody } from "#/server/services/test-utils";
 
-import { createHardcoverClient, exploreQuery, seriesBaseName } from "./client";
+import { createHardcoverClient, exploreQuery, isUnannounced, seriesBaseName } from "./client";
 import book from "./fixtures/book.json" with { type: "json" };
 import search from "./fixtures/search.json" with { type: "json" };
 
@@ -201,6 +201,36 @@ describe("Hardcover trending", () => {
       ["2", "Two", []],
       ["1", "One", ["fra"]],
     ]);
+  });
+
+  it("leaves out volumes not announced yet", async () => {
+    const { fetch } = fakeFetch((_url, init) => {
+      if (JSON.stringify(jsonBody(init)).includes("StoryrrTrending"))
+        return json({ data: { books_trending: { ids: [1, 2, 3], error: null } } });
+      return json({
+        data: {
+          books: [
+            { id: 1, title: "Untitled", contributions: [], editions: [] },
+            { id: 2, title: "Two", contributions: [], editions: [] },
+            // A book really called that has a release date.
+            { id: 3, title: "Untitled", release_date: "2011-05-01", contributions: [] },
+          ],
+        },
+      });
+    });
+    const result = await createHardcoverClient({ token: "abc", fetch }).trending({ limit: 3 });
+    expect(result.ok && result.value.map((b) => b.externalId)).toEqual(["2", "3"]);
+  });
+});
+
+describe("Hardcover placeholder records", () => {
+  it("recognizes a volume announced without a title or a date", () => {
+    expect(isUnannounced("Untitled", null)).toBe(true);
+    expect(isUnannounced(" untitled Stormlight Archive #10", undefined)).toBe(true);
+    expect(isUnannounced("Untitled", "2011-05-01")).toBe(false);
+    expect(isUnannounced("Untitled", 2011)).toBe(false);
+    expect(isUnannounced("Untitledness", null)).toBe(false);
+    expect(isUnannounced("The Winds of Winter", null)).toBe(false);
   });
 });
 
@@ -436,5 +466,82 @@ describe("Hardcover series page", () => {
       "Hunger Games 4-Book Collection",
       "The Hunger Games Trilogy",
     ]);
+  });
+
+  it("keeps a volume not announced yet in its series, flagged", async () => {
+    const { fetch } = fakeFetch(() =>
+      json({
+        data: {
+          series_by_pk: {
+            id: 1144,
+            name: "The Burning",
+            is_completed: false,
+            book_series: [
+              { position: 3, details: "3", book: seriesBook(30, "The Lord of Demons") },
+              { position: 4, details: "4", book: seriesBook(40, "Untitled") },
+            ],
+            compilations: [],
+          },
+        },
+      }),
+    );
+    const result = await createHardcoverClient({ token: "abc", fetch }).series("1144");
+    expect(
+      result.ok && result.value.items.map((item) => [item.title, item.unannounced ?? false]),
+    ).toEqual([
+      ["The Lord of Demons", false],
+      ["Untitled", true],
+    ]);
+    expect(result.ok && result.value.completed).toBe(false);
+  });
+});
+
+const hits = (...docs: object[]) =>
+  json({ data: { search: { results: { hits: docs.map((document) => ({ document })) } } } });
+
+const bookById = (fields: object) =>
+  fakeFetch(() => json({ data: { books_by_pk: { id: 1, ...fields } } })).fetch;
+
+describe("Hardcover placeholder volumes", () => {
+  it("marks a book that is only a placeholder, opened by its ID", async () => {
+    const placeholder = await createHardcoverClient({
+      token: "abc",
+      fetch: bookById({ title: "Untitled", release_date: null }),
+    }).getById("1");
+    const real = await createHardcoverClient({
+      token: "abc",
+      fetch: bookById({ title: "Untitled", release_date: "2027-03-01" }),
+    }).getById("1");
+
+    expect(placeholder.ok && placeholder.value.unannounced).toBe(true);
+    expect(real.ok && real.value.unannounced).toBeUndefined();
+  });
+});
+
+describe("Hardcover author by name", () => {
+  it("keeps the namesake with the most books, not a pen name listing it", async () => {
+    const { fetch, calls } = fakeFetch(() =>
+      hits(
+        { id: 1126820, name: "J. K. Rowling", books_count: 3 },
+        { id: 80626, name: "J.K. Rowling", books_count: 135 },
+        {
+          id: 200048,
+          name: "Robert Galbraith",
+          books_count: 22,
+          alternate_names: ["J.K. Rowling"],
+        },
+      ),
+    );
+    const result = await createHardcoverClient({ token: "abc", fetch }).findAuthor("J. K. Rowling");
+
+    expect(jsonBody(calls[0]?.init)).toMatchObject({ variables: { query: "J. K. Rowling" } });
+    expect(result.ok && result.value).toBe("80626");
+  });
+
+  it("finds nobody rather than somebody else", async () => {
+    const { fetch } = fakeFetch(() => hits({ id: 7, name: "Stephen R. King", books_count: 4 }));
+    const result = await createHardcoverClient({ token: "abc", fetch }).findAuthor("Stephen King");
+
+    expect(result).toEqual({ ok: true, value: null });
   });
 });

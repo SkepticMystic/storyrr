@@ -197,12 +197,20 @@ export const getSeries = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const result = await mediaSources[data.type].series(services, data.id);
     if (!result.ok) return { ok: false as const, error: result.error };
-    const { name, description, imageUrl, items, collections = [], tags = [] } = result.value;
+    const {
+      name,
+      description,
+      imageUrl,
+      items,
+      collections = [],
+      tags = [],
+      completed,
+    } = result.value;
     const [volumes, sets] = await Promise.all([
       annotate(data.type, items, false),
       annotate(data.type, collections, false),
     ]);
-    return { ...volumes, collections: sets.results, tags, name, description, imageUrl };
+    return { ...volumes, collections: sets.results, tags, name, description, imageUrl, completed };
   });
 
 /** Each series with Chaptarr's language acceptance (from its first books). */
@@ -342,6 +350,32 @@ export const getAuthor = createServerFn({ method: "GET" })
     if (!result.ok) return { ok: false as const, error: result.error };
     const { name, description, imageUrl } = result.value;
     return { ...(await annotate(data.type, result.value.items)), name, description, imageUrl };
+  });
+
+/**
+ * The same author in the other format's catalog, found by name: their works there, each
+ * with its status, or `found: false` (no namesake, or that catalog can't be asked).
+ * `type` is the format wanted. Signed-in users.
+ */
+export const getAuthorByName = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .validator(
+    v.object({
+      type: v.picklist(SEARCHABLE_TYPES),
+      name: v.pipe(v.string(), v.nonEmpty(), v.maxLength(200)),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const source = mediaSources[data.type];
+    const id = await source.findAuthor(services, data.name);
+    if (!id.ok || !id.value) return { found: false as const };
+    const result = await source.author(services, id.value, data.name);
+    if (!result.ok || result.value.items.length === 0) return { found: false as const };
+    return {
+      found: true as const,
+      id: id.value,
+      ...(await annotate(data.type, result.value.items)),
+    };
   });
 
 /** Discover's rows, in order. Signed-in users (everyone sees the same Discover). */

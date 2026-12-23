@@ -2,6 +2,7 @@ import { infiniteQueryOptions, keepPreviousData, queryOptions } from "@tanstack/
 
 import {
   getAuthor,
+  getAuthorByName,
   getDiscoverLayout,
   getMedia,
   getRelatedSeries,
@@ -72,6 +73,15 @@ export const authorQuery = (type: SearchableType, id: string, name: string) =>
     queryKey: mediaKeys.author(type, id),
     queryFn: () => getAuthor({ data: { type, id, name } }),
     staleTime: 5 * 60_000,
+  });
+
+/** The author of that name in `type`'s catalog (the other format of an author page). */
+export const authorByNameQuery = (type: SearchableType, name: string) =>
+  queryOptions({
+    queryKey: [...mediaKeys.all, "author-by-name", type, name] as const,
+    queryFn: () => getAuthorByName({ data: { type, name } }),
+    staleTime: 5 * 60_000,
+    enabled: name !== "",
   });
 
 export const titleAdminQuery = (type: SearchableType, id: string) =>

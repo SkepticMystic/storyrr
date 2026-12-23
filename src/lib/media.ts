@@ -41,6 +41,11 @@ export type MediaSummary = {
    * an item is sent to the browser.
    */
   altTitles?: string[];
+  /**
+   * A volume announced before it has a title or a date (a Hardcover placeholder record):
+   * only on a series page, where it is listed as "not announced yet" and can't be requested.
+   */
+  unannounced?: boolean;
 };
 
 export type MediaRating = { value: number; count: number };
@@ -67,6 +72,8 @@ export type MediaCollection = {
   collections?: MediaSummary[];
   /** Series only: the genres and moods most of its volumes share. */
   tags?: MediaTag[];
+  /** Series only: whether the provider says it is finished (Hardcover, when someone filled it in). */
+  completed?: boolean;
 };
 
 /** A series found by search (eBooks: Hardcover), for its card. */
