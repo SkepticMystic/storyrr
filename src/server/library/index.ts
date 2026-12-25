@@ -61,63 +61,120 @@ const pathKeys = (paths: readonly (string | null)[] = []) => [
 /** The item a row belongs to (a row's id without its `#n` part). */
 export const baseItemId = (itemId: string) => itemId.split(EXTRA_TITLE)[0] ?? itemId;
 
-/** Replaces a media server's part of the library index with what it holds now. */
+type IndexRow = Omit<typeof libraryItem.$inferSelect, "syncedAt">;
+
+/** Every row of these items by id; the first one wins when two share an id. */
+function indexRows(backend: IndexBackend, items: readonly IndexedItem[]): Map<string, IndexRow> {
+  const rows = new Map<string, IndexRow>();
+  for (const item of items) {
+    const titles = [...new Set(item.titles.filter(Boolean))];
+    const add = (
+      itemId: string,
+      values: Partial<Pick<IndexRow, "externalId" | "matchKey" | "pathKey" | "partId" | "title">>,
+    ) => {
+      if (rows.has(itemId)) return;
+      rows.set(itemId, {
+        backend,
+        itemId,
+        libraryId: item.libraryId,
+        format: item.format,
+        externalId: null,
+        matchKey: null,
+        pathKey: null,
+        partId: null,
+        title: titles[0] ?? "",
+        author: item.author,
+        ...values,
+      });
+    };
+    for (const [index, title] of titles.entries())
+      add(index === 0 ? item.itemId : `${item.itemId}${EXTRA_TITLE}${index}`, {
+        externalId: item.externalId,
+        matchKey: titleKey(title),
+        title,
+      });
+    for (const [index, key] of pathKeys(item.paths).entries())
+      add(`${item.itemId}${EXTRA_PATH}${index}`, { pathKey: key });
+    for (const part of item.parts ?? []) {
+      const id = `${item.itemId}${EXTRA_TITLE}${part.id}`;
+      for (const [index, title] of [...new Set(part.titles.filter(Boolean))].entries())
+        add(`${id}:t${index}`, { matchKey: titleKey(title), partId: part.id });
+      for (const [index, key] of pathKeys(part.paths).entries())
+        add(`${id}:p${index}`, { pathKey: key, partId: part.id });
+    }
+  }
+  return rows;
+}
+
+const sameRow = (a: IndexRow, b: IndexRow) =>
+  a.libraryId === b.libraryId &&
+  a.format === b.format &&
+  a.externalId === b.externalId &&
+  a.matchKey === b.matchKey &&
+  a.pathKey === b.pathKey &&
+  a.partId === b.partId &&
+  a.title === b.title &&
+  a.author === b.author;
+
+/**
+ * Makes a media server's part of the library index what it holds now. Only the
+ * rows that differ are written: most syncs find nothing new, and the index can
+ * have many rows per book.
+ */
 export function replaceIndex(
   db: AppDatabase,
   backend: IndexBackend,
   items: readonly IndexedItem[],
   now = new Date(),
 ): void {
-  db.transaction((tx) => {
-    tx.delete(libraryItem).where(eq(libraryItem.backend, backend)).run();
-    for (const item of items) {
-      const titles = [...new Set(item.titles.filter(Boolean))];
-      for (const [index, title] of titles.entries()) {
+  const rows = indexRows(backend, items);
+  // `libraryStats` reads the time of the last sync from the newest row of an item.
+  const newest = rows.keys().find((itemId) => !itemId.includes(EXTRA_TITLE));
+  db.transaction(
+    (tx) => {
+      const gone: string[] = [];
+      for (const held of tx
+        .select()
+        .from(libraryItem)
+        .where(eq(libraryItem.backend, backend))
+        .all()) {
+        const row = rows.get(held.itemId);
+        if (!row) gone.push(held.itemId);
+        else if (row.itemId !== newest && sameRow(row, held)) rows.delete(held.itemId);
+      }
+      for (let start = 0; start < gone.length; start += KEYS_PER_QUERY)
+        tx.delete(libraryItem)
+          .where(
+            and(
+              eq(libraryItem.backend, backend),
+              inArray(libraryItem.itemId, gone.slice(start, start + KEYS_PER_QUERY)),
+            ),
+          )
+          .run();
+      const changed = [...rows.values()].map((row) => ({ ...row, syncedAt: now }));
+      for (let start = 0; start < changed.length; start += KEYS_PER_QUERY)
         tx.insert(libraryItem)
-          .values({
-            backend,
-            itemId: index === 0 ? item.itemId : `${item.itemId}${EXTRA_TITLE}${index}`,
-            libraryId: item.libraryId,
-            format: item.format,
-            externalId: item.externalId,
-            matchKey: titleKey(title),
-            title,
-            author: item.author,
-            syncedAt: now,
+          .values(changed.slice(start, start + KEYS_PER_QUERY))
+          // Updated in place: between two items of the same title, links take the first row.
+          .onConflictDoUpdate({
+            target: [libraryItem.backend, libraryItem.itemId],
+            set: {
+              libraryId: sql`excluded.library_id`,
+              format: sql`excluded.format`,
+              externalId: sql`excluded.external_id`,
+              matchKey: sql`excluded.match_key`,
+              pathKey: sql`excluded.path_key`,
+              partId: sql`excluded.part_id`,
+              title: sql`excluded.title`,
+              author: sql`excluded.author`,
+              syncedAt: sql`excluded.synced_at`,
+            },
           })
-          .onConflictDoNothing()
           .run();
-      }
-      const row = (
-        itemId: string,
-        values: { matchKey?: string; pathKey?: string; partId?: string },
-      ) =>
-        tx
-          .insert(libraryItem)
-          .values({
-            backend,
-            itemId,
-            libraryId: item.libraryId,
-            format: item.format,
-            externalId: null,
-            title: titles[0] ?? "",
-            author: item.author,
-            syncedAt: now,
-            ...values,
-          })
-          .onConflictDoNothing()
-          .run();
-      for (const [index, key] of pathKeys(item.paths).entries())
-        row(`${item.itemId}${EXTRA_PATH}${index}`, { pathKey: key });
-      for (const part of item.parts ?? []) {
-        const id = `${item.itemId}${EXTRA_TITLE}${part.id}`;
-        for (const [index, title] of [...new Set(part.titles.filter(Boolean))].entries())
-          row(`${id}:t${index}`, { matchKey: titleKey(title), partId: part.id });
-        for (const [index, key] of pathKeys(part.paths).entries())
-          row(`${id}:p${index}`, { pathKey: key, partId: part.id });
-      }
-    }
-  });
+    },
+    // It reads first: without this it would fail at once while another process writes.
+    { behavior: "immediate" },
+  );
 }
 
 /** Forgets what a media server held (its connection was removed). */
