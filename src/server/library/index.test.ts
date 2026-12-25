@@ -1,7 +1,9 @@
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import { titleKey } from "#/lib/match";
-import { createDatabase } from "#/server/db/client";
+import { createDatabase, type AppDatabase } from "#/server/db/client";
+import { libraryItem } from "#/server/db/schema";
 import { createChaptarrClient } from "#/server/services/chaptarr/client";
 import { createKavitaClient } from "#/server/services/kavita/client";
 import { createJellyfinClient } from "#/server/services/jellyfin/client";
@@ -18,6 +20,7 @@ import {
   syncJellyfin,
   syncKavita,
   syncKomga,
+  type IndexedItem,
 } from "./index";
 
 describe("Kavita library index", () => {
@@ -77,6 +80,100 @@ describe("Kavita library index", () => {
       counts: new Map([["1", 1]]),
       lastSyncedAt: now,
     });
+  });
+});
+
+const heldBook = (itemId: string, title: string, path = `/books/${title}.epub`): IndexedItem => ({
+  itemId,
+  libraryId: "1",
+  format: "ebook",
+  externalId: null,
+  titles: [title, `${title} (alt)`],
+  author: "",
+  paths: [path],
+  parts: [{ id: "9", titles: [`${title} 1`], paths: [path] }],
+});
+const rows = (db: AppDatabase) =>
+  db
+    .select()
+    .from(libraryItem)
+    .orderBy(libraryItem.backend, libraryItem.itemId)
+    .all()
+    .map(({ syncedAt, ...row }) => ({ row, written: syncedAt.getTime() }));
+
+describe("an index sync", () => {
+  const first = new Date("2026-12-24T10:00:00Z");
+  const second = new Date("2026-12-24T10:15:00Z");
+  it("writes only what changed, and leaves the same index as a first sync", () => {
+    const before = [
+      heldBook("1", "Dune"),
+      heldBook("2", "Emma"),
+      heldBook("3", "Ulysses"),
+      heldBook("4", "Ubik"),
+    ];
+    // 2 is renamed, 3 loses its other title and moves, 4 is gone, 5 is new.
+    const after = [
+      heldBook("1", "Dune"),
+      heldBook("2", "Persuasion"),
+      { ...heldBook("3", "Ulysses", "/moved/u.epub"), titles: ["Ulysses"] },
+      heldBook("5", "Solaris"),
+    ];
+    const db = createDatabase(":memory:");
+    replaceIndex(db, "komga", [heldBook("1", "Dune")], first);
+    replaceIndex(db, "kavita", before, first);
+    replaceIndex(db, "kavita", after, second);
+
+    const fresh = createDatabase(":memory:");
+    replaceIndex(fresh, "komga", [heldBook("1", "Dune")], first);
+    replaceIndex(fresh, "kavita", after, second);
+    expect(rows(db).map(({ row }) => row)).toEqual(rows(fresh).map(({ row }) => row));
+
+    const kept = rows(db).filter(({ written }) => written === first.getTime());
+    expect(kept.filter(({ row }) => row.backend === "komga")).toHaveLength(5);
+    expect(kept.filter(({ row }) => row.backend === "kavita").map(({ row }) => row.itemId)).toEqual(
+      ["1#1", "1#9:p0", "1#9:t0", "1#p0", "3", "3#9:t0"],
+    );
+  });
+
+  it("dates the last sync even when nothing changed", () => {
+    const db = createDatabase(":memory:");
+    // Without a title an item has no row of its own, only its file's.
+    const items = [
+      { ...heldBook("0", ""), titles: [] },
+      heldBook("1", "Dune"),
+      heldBook("2", "Emma"),
+    ];
+    replaceIndex(db, "kavita", items, first);
+    replaceIndex(db, "kavita", items, second);
+    expect(libraryStats(db, "kavita")).toEqual({
+      counts: new Map([["1", 2]]),
+      lastSyncedAt: second,
+    });
+    replaceIndex(db, "kavita", [], second);
+    expect(rows(db)).toEqual([]);
+  });
+
+  it("keeps the order of the rows, which decides between two items of the same title", () => {
+    const db = createDatabase(":memory:");
+    const order = () =>
+      db
+        .select({ itemId: libraryItem.itemId })
+        .from(libraryItem)
+        .where(eq(libraryItem.matchKey, "dune"))
+        .all()
+        .map((row) => row.itemId);
+    const other = heldBook("2", "Dune");
+    const items = [heldBook("1", "Dune"), other];
+    for (const now of [first, second]) replaceIndex(db, "kavita", items, now);
+    expect(order()).toEqual(["1", "2"]);
+    replaceIndex(db, "kavita", [{ ...heldBook("1", "Dune"), author: "Herbert" }, other], second);
+    expect(order()).toEqual(["1", "2"]);
+  });
+
+  it("keeps the first of two items that share an id", () => {
+    const db = createDatabase(":memory:");
+    replaceIndex(db, "kavita", [heldBook("1", "Dune"), heldBook("1", "Emma")], first);
+    expect(ownedTitles(db, "ebook", ["Dune", "Emma"])).toEqual(new Set(["dune"]));
   });
 });
 
